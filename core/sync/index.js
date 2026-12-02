@@ -1436,8 +1436,7 @@ class Sync {
     log.warn('skipping change', {
       err,
       path: doc.path,
-      oldpath: _.get(doc, 'moveFrom.path'),
-      sentry: true
+      oldpath: _.get(doc, 'moveFrom.path')
     })
 
     this._blockedCauses.delete(change.id)
