@@ -35,7 +35,11 @@ const EXPECTED = {
   '11': '243', // IncompatibleDoc — dirNameMaxBytes (parent)
   '12': '4095', // IncompatibleDoc — pathMaxBytes
   '13': 'contient des caractères interdits ou est trop long', // IncompatibleDoc — fallback
-  '14': 'dossier' // IncompatibleDoc — dirNameMaxBytes on a folder doc: the label comes from localDocTypeLabel
+  '14': 'dossier', // IncompatibleDoc — dirNameMaxBytes on a folder doc: the label comes from localDocTypeLabel
+  '27': 'a détecté le virus Eicar-Test-Signature', // AntivirusBlocked — infected
+  '28': "en cours d'analyse", // AntivirusBlocked — pending
+  '29': "n'a pas pu analyser ce fichier", // AntivirusBlocked — error
+  '30': 'empêche la suppression de ce fichier' // AntivirusBlocked — delete
 }
 
 describe('User alerts dev page', function() {
@@ -123,6 +127,7 @@ describe('User alerts dev page', function() {
       },
       links: null,
       prereqPath: null,
+      antivirus: null,
       lastSeenAt: Date.now()
     })
     const alertCount = () =>

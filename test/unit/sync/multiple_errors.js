@@ -1029,6 +1029,7 @@ describe('Multiple sync errors', function() {
             issue: null,
             side: null,
             links: null,
+            antivirus: null,
             lastSeenAt: Date.now()
           }
         ]

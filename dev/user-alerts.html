@@ -12,12 +12,12 @@
     <body>
         <div id="container" role="application"></div>
         <script>
-            const makeAlert = (seq, code, side, doc, links = null) => {
+            const makeAlert = (seq, code, side, doc, links = null, antivirus = null) => {
                 const { issue = null, ...docProps } = doc || {};
                 return {
                     seq, status: "Required", code, side,
                     doc: doc ? { id: crypto.randomUUID(), ...docProps } : null,
-                    issue, links, prereqPath: null, lastSeenAt: Date.now() - seq * 60000
+                    issue, links, prereqPath: null, antivirus, lastSeenAt: Date.now() - seq * 60000
                 };
             };
             const makeIssue = (issueType, fields) => ({
@@ -239,14 +239,42 @@
                     label: "RemoteError — UnknownRemoteError",
                     data: {
                         status: "user-alert", remaining: 0, errors: [],
-                        userAlerts: [{ seq: null, status: "Required", code: "UnknownRemoteError", side: null, doc: null, issue: null, links: null, prereqPath: null, lastSeenAt: Date.now() - 1800000 }]
+                        userAlerts: [{ seq: null, status: "Required", code: "UnknownRemoteError", side: null, doc: null, issue: null, links: null, prereqPath: null, antivirus: null, lastSeenAt: Date.now() - 1800000 }]
                     }
                 },
                 {
                     label: "RemoteError — RemoteMaintenance",
                     data: {
                         status: "user-alert", remaining: 0, errors: [],
-                        userAlerts: [{ seq: null, status: "Required", code: "RemoteMaintenance", side: null, doc: null, issue: null, links: null, prereqPath: null, lastSeenAt: Date.now() - 3600000 }]
+                        userAlerts: [{ seq: null, status: "Required", code: "RemoteMaintenance", side: null, doc: null, issue: null, links: null, prereqPath: null, antivirus: null, lastSeenAt: Date.now() - 3600000 }]
+                    }
+                },
+                {
+                    label: "SynchronizationError — AntivirusBlocked (infected)",
+                    data: {
+                        status: "user-alert", remaining: 0, errors: [],
+                        userAlerts: [makeAlert(24, "AntivirusBlocked", "local", { docType: "file", path: "/Downloads/eicar.com" }, null, { action: "download", status: "infected", virusName: "Eicar-Test-Signature" })]
+                    }
+                },
+                {
+                    label: "SynchronizationError — AntivirusBlocked (pending)",
+                    data: {
+                        status: "user-alert", remaining: 0, errors: [],
+                        userAlerts: [makeAlert(25, "AntivirusBlocked", "local", { docType: "file", path: "/Documents/report.pdf" }, null, { action: "download", status: "pending", virusName: null })]
+                    }
+                },
+                {
+                    label: "SynchronizationError — AntivirusBlocked (error)",
+                    data: {
+                        status: "user-alert", remaining: 0, errors: [],
+                        userAlerts: [makeAlert(26, "AntivirusBlocked", "local", { docType: "file", path: "/Documents/archive.zip" }, null, { action: "download", status: "error", virusName: null })]
+                    }
+                },
+                {
+                    label: "SynchronizationError — AntivirusBlocked (delete)",
+                    data: {
+                        status: "user-alert", remaining: 0, errors: [],
+                        userAlerts: [makeAlert(27, "AntivirusBlocked", "remote", { docType: "file", path: "/Downloads/eicar.com" }, null, { action: "delete", status: "infected", virusName: "Eicar-Test-Signature" })]
                     }
                 }
             ];

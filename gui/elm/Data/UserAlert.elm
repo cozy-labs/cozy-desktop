@@ -45,7 +45,27 @@ type Side
 
 
 type alias SynchronizationErrorInfo =
-    { status : UserActionStatus, seq : Int, id : String, docType : String, path : String, side : Maybe Side, prereqPath : Maybe String, lastSeenAt : Time.Posix, issue : Maybe Issue }
+    { status : UserActionStatus, seq : Int, id : String, docType : String, path : String, side : Maybe Side, prereqPath : Maybe String, antivirus : Maybe Antivirus, lastSeenAt : Time.Posix, issue : Maybe Issue }
+
+
+type alias Antivirus =
+    { action : AntivirusAction
+    , status : Maybe String
+    , virusName : Maybe String
+    }
+
+
+type AntivirusAction
+    = Download
+    | Delete
+    | OtherAction
+
+
+type alias EncodedAntivirus =
+    { action : Maybe String
+    , status : Maybe String
+    , virusName : Maybe String
+    }
 
 
 type alias EncodedIssue =
@@ -146,6 +166,7 @@ type alias EncodedUserAlert =
             { self : String
             }
     , prereqPath : Maybe String
+    , antivirus : Maybe EncodedAntivirus
     , lastSeenAt : Maybe Int
     }
 
@@ -155,7 +176,7 @@ type alias EncodedCommand =
 
 
 decode : EncodedUserAlert -> Maybe UserAlert
-decode { seq, status, code, side, doc, issue, links, prereqPath, lastSeenAt } =
+decode { seq, status, code, side, doc, issue, links, prereqPath, antivirus, lastSeenAt } =
     let
         decodedStatus =
             decodeUserActionStatus status
@@ -177,6 +198,7 @@ decode { seq, status, code, side, doc, issue, links, prereqPath, lastSeenAt } =
                     , path = path
                     , side = decodedSide side
                     , prereqPath = prereqPath
+                    , antivirus = Maybe.map decodeAntivirus antivirus
                     , lastSeenAt = decodedLastSeenAt
                     , issue = Maybe.map (decodeIssue path) issue
                     }
@@ -217,6 +239,40 @@ encodeIssue issue =
     }
 
 
+decodeAntivirus : EncodedAntivirus -> Antivirus
+decodeAntivirus { action, status, virusName } =
+    { action =
+        case action of
+            Just "download" ->
+                Download
+
+            Just "delete" ->
+                Delete
+
+            _ ->
+                OtherAction
+    , status = status
+    , virusName = virusName
+    }
+
+
+encodeAntivirus : Antivirus -> EncodedAntivirus
+encodeAntivirus { action, status, virusName } =
+    { action =
+        case action of
+            Download ->
+                Just "download"
+
+            Delete ->
+                Just "delete"
+
+            OtherAction ->
+                Nothing
+    , status = status
+    , virusName = virusName
+    }
+
+
 encode : UserAlert -> EncodedUserAlert
 encode alert =
     case alert of
@@ -229,6 +285,7 @@ encode alert =
             , issue = Maybe.map encodeIssue a.issue
             , links = Nothing
             , prereqPath = a.prereqPath
+            , antivirus = Maybe.map encodeAntivirus a.antivirus
             , lastSeenAt = Just (Time.posixToMillis a.lastSeenAt)
             }
 
@@ -241,6 +298,7 @@ encode alert =
             , issue = Nothing
             , links = Nothing
             , prereqPath = Nothing
+            , antivirus = Nothing
             , lastSeenAt = Nothing
             }
 
@@ -253,6 +311,7 @@ encode alert =
             , doc = Nothing
             , issue = Nothing
             , prereqPath = Nothing
+            , antivirus = Nothing
             , lastSeenAt = Nothing
             }
 
@@ -480,6 +539,12 @@ viewByCode helpers alert =
         RemoteWarning _ _ ->
             { title = "", content = [], buttons = [] }
 
+        SynchronizationError "AntivirusBlocked" { antivirus } ->
+            { title = "Error Blocked by the antivirus"
+            , content = antivirusContent helpers antivirus
+            , buttons = []
+            }
+
         SynchronizationError "ConflictingName" { docType } ->
             let
                 localDocType =
@@ -685,6 +750,59 @@ viewByCode helpers alert =
 
         SynchronizationError _ _ ->
             { title = "", content = [], buttons = [] }
+
+
+antivirusContent : Helpers -> Maybe Antivirus -> List String
+antivirusContent helpers maybeAntivirus =
+    case maybeAntivirus of
+        Just { action, status, virusName } ->
+            case action of
+                Delete ->
+                    [ "Error The antivirus of your Twake Workplace prevents the deletion of this file."
+                    , "Error It was only deleted on this computer and is kept on your Twake Workplace."
+                    ]
+
+                _ ->
+                    scanStatusContent helpers status virusName
+
+        Nothing ->
+            scanStatusContent helpers Nothing Nothing
+
+
+scanStatusContent : Helpers -> Maybe String -> Maybe String -> List String
+scanStatusContent helpers status virusName =
+    let
+        notSynchronized =
+            "Error It will therefore not be synchronized."
+
+        notScanned =
+            [ "Error The antivirus of your Twake Workplace could not scan this file."
+            , notSynchronized
+            ]
+    in
+    case status of
+        Just "infected" ->
+            [ virusName
+                |> Maybe.map (\name -> helpers.interpolate [ name ] "Error The antivirus of your Twake Workplace detected the virus {0} in this file.")
+                |> Maybe.withDefault "Error The antivirus of your Twake Workplace detected a virus in this file."
+            , notSynchronized
+            ]
+
+        Just "pending" ->
+            [ "Error The file is being scanned by the antivirus of your Twake Workplace."
+            , "Error It will be synchronized on this computer once the scan is over."
+            ]
+
+        Just "error" ->
+            notScanned
+
+        Just "skipped" ->
+            notScanned
+
+        _ ->
+            [ "Error The antivirus of your Twake Workplace blocked the synchronization of this file."
+            , notSynchronized
+            ]
 
 
 localDocTypeLabel : String -> String

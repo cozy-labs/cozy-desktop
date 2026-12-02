@@ -132,6 +132,29 @@ describe('makeAlert', () => {
 
     should(alert.issue).be.null()
   })
+
+  it('carries the antivirus details of the error', () => {
+    const antivirus = {
+      action: 'download',
+      status: 'infected',
+      virusName: 'Eicar-Test-Signature'
+    }
+    const alert = makeAlert({
+      ...makeErr({ _id: 'doc-id', docType: 'file', path: 'a/file' }),
+      code: 'AntivirusBlocked',
+      antivirus
+    })
+
+    should(alert.antivirus).deepEqual(antivirus)
+  })
+
+  it('has null antivirus details when the error has none', () => {
+    const alert = makeAlert(
+      makeErr({ _id: 'doc-id', docType: 'file', path: 'a/file' })
+    )
+
+    should(alert.antivirus).be.null()
+  })
 })
 
 describe('userAlerts registry', () => {
