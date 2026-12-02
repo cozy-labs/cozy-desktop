@@ -62,6 +62,19 @@ const isMarkedForDeletion = (doc /*: SavedMetadata */) => {
   return doc.trashed || doc._deleted
 }
 
+// The stack only names the action refused by its antivirus in a free-form
+// error detail: fall back on the change when it could not be read.
+const antivirusDetails = (err /*: SyncError */, change /*: Change */) => {
+  const { antivirus } = err
+  return {
+    action:
+      (antivirus && antivirus.action) ||
+      (isMarkedForDeletion(change.doc) ? 'delete' : 'download'),
+    status: (antivirus && antivirus.status) || null,
+    virusName: (antivirus && antivirus.virusName) || null
+  }
+}
+
 const shouldAttemptRetry = (change /*: PouchDBFeedData */) => {
   // Don't retry more than MAX_SYNC_RETRIES for the same operation unless we're
   // running a test during which we don't want to wait for a retry.
@@ -709,6 +722,13 @@ class Sync {
         // Content has changed on disk the current change was merged. A new
         // sync attempt will be triggered by the new content merge.
         await this.skipChange(change, err)
+        return 'skipped'
+      case remoteErrors.ANTIVIRUS_BLOCKED_CODE:
+        // The antivirus of the Twake Workplace refuses the action given the
+        // scan status of the file. Retrying would not help: the next remote
+        // revision of the file, e.g. with a new scan status, clears the skip.
+        err.antivirus = antivirusDetails(err, change)
+        await this.skipChangeWithAlert(change, err)
         return 'skipped'
       case remoteErrors.DOCUMENT_IN_TRASH_CODE:
         delete change.doc.moveFrom
