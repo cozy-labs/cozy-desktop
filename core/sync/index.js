@@ -279,6 +279,7 @@ class Sync {
   retryInterval: ?IntervalID
   currentChangesToApply: Change[]
   _blockedCauses: Map<string, {| err: RemoteError |} | {| err: SyncError, change: Change |}>
+  _skippedChangeAlerts: Map<string, {| err: SyncError, seq: number |}>
   */
 
   constructor(
@@ -303,6 +304,10 @@ class Sync {
 
     // Registry of currently blocking sync errors, keyed by doc id (or `remote:${code}`)
     this._blockedCauses = new Map()
+
+    // User alerts of skipped changes, keyed by doc id, removed when a later
+    // change of the doc is applied or when the doc is erased
+    this._skippedChangeAlerts = new Map()
 
     autoBind(this)
   }
@@ -601,13 +606,7 @@ class Sync {
               change,
               skippedPrereq.doc.path
             )
-            await this.skipChange(change, err)
-            this.events.emit(
-              'user-alert',
-              err,
-              change.seq,
-              change.operation.side != null && change.operation.side
-            )
+            await this.skipChangeWithAlert(change, err)
           }
           continue
         }
@@ -618,6 +617,7 @@ class Sync {
             await this.pouch.setLocalSeq(change.seq)
           }
           this.resolveBlockingCause(change.id)
+          this.resolveSkippedChangeAlert(change.id)
         } catch (err) {
           if (this.lifecycle.willStop()) return
           if (!(err instanceof syncErrors.SyncError)) throw err
@@ -1333,6 +1333,15 @@ class Sync {
     )
   }
 
+  resolveSkippedChangeAlert(key /*: string */) {
+    const skipped = this._skippedChangeAlerts.get(key)
+    if (!skipped) return
+
+    this._skippedChangeAlerts.delete(key)
+
+    this.events.emit('user-action-done', skipped.err, skipped.seq)
+  }
+
   // Blocking causes without change (watcher errors) are keyed `remote:<code>`
   // and stay registered until a watch run finally succeeds, so their user
   // alerts are not removed before the error is actually resolved.
@@ -1445,6 +1454,22 @@ class Sync {
     await this.pouch.put(doc, { checkInvariants: false })
   }
 
+  // The alert stays until a later change of the doc is applied (see
+  // `resolveSkippedChangeAlert`).
+  async skipChangeWithAlert(
+    change /*: Change */,
+    err /*: SyncError */
+  ) /*: Promise<void> */ {
+    await this.skipChange(change, err)
+    this._skippedChangeAlerts.set(change.id, { err, seq: change.seq })
+    this.events.emit(
+      'user-alert',
+      err,
+      change.seq,
+      change.operation.side != null && change.operation.side
+    )
+  }
+
   // Update rev numbers for both local and remote sides
   async updateRevs(
     doc /*: SavedMetadata */,
@@ -1533,6 +1558,8 @@ class Sync {
       await this.pouch.eraseDocuments(children)
 
       for (const child of children) {
+        // Erased children won't show up in the Sync feed again
+        this.resolveSkippedChangeAlert(child._id)
         if (metadata.isFile(child)) {
           this.events.emit('delete-file', child)
         }
