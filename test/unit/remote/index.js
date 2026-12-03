@@ -980,6 +980,49 @@ describe('remote.Remote', function() {
       }
     )
 
+    context(
+      'when the local updated_at value is more recent than the remote ones',
+      () => {
+        let remoteFile, file
+        beforeEach(async () => {
+          remoteFile = await builders
+            .remoteFile()
+            .inRootDir()
+            .name('cat.jpg')
+            .data('maow')
+            .createdAt(2018, 1, 2, 5, 31, 30, 564)
+            .updatedAt(2018, 1, 2, 5, 31, 30, 564)
+            .create()
+          file = await builders
+            .metafile()
+            .fromRemote(remoteFile)
+            .upToDate()
+            .create()
+        })
+
+        it('sends the local modification date', async function() {
+          const doc = builders
+            .metafile()
+            .moveFrom(file)
+            .path('My Cat.jpg')
+            .newerThan(file)
+            .changedSide('local')
+            .build()
+
+          await this.remote.moveAsync(doc, file)
+
+          const movedFile = await remoteHelpers.byId(doc.remote._id)
+          should(movedFile).have.properties({
+            _id: file.remote._id,
+            name: 'My Cat.jpg'
+          })
+          should(timestamp.roundedRemoteDate(movedFile.updated_at)).equal(
+            doc.updated_at
+          )
+        })
+      }
+    )
+
     context('when overwriting an existing file', function() {
       const existingRefs = [{ _id: 'blah', _type: 'io.cozy.photos.albums' }]
 
@@ -1028,14 +1071,11 @@ describe('remote.Remote', function() {
           .upToDate()
           .create()
 
-        // For whatever reason, the creation date of `remote2` is ahead of new Date() !!!
-        const updatedAt = new Date(new Date().getTime() + 1000).toISOString()
         doc = builders
           .metafile()
           .moveFrom(old)
           .path('moved-to/cat7.jpg')
           .overwrite(existing)
-          .updatedAt(updatedAt)
           .changedSide('local')
           .build()
       }
