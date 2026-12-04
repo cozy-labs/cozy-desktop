@@ -39,6 +39,7 @@
     "capture:manual": "env-cmd -f .env.test electron ./dev/chokidar.js",
     "clean": "rimraf core/lib/ core/tmp/ gui/elm.js gui/app.css* gui/dist/",
     "cozy-stack": "yarn docker:exec cozy-stack",
+    "dev:pseudonymize": "node ./dev/pseudonymize-logs.js",
     "dev:setup": "yarn docker:exec /twake-desktop/dev/setup.sh",
     "dev:elm": "yarn watch:css & yarn watch:elm & npx serve . --listen 8000 --no-clipboard",
     "dev:exclusions": "env-cmd -f .env.dev electron ./dev/remote/change-dir-exclusions.js",
