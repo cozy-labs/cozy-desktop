@@ -560,6 +560,123 @@ describe('Multiple sync errors', function() {
       this.sync.scheduleRetry.restore()
       emitSpy.restore()
     })
+
+    it('removes the SKIPPED_DEPENDENCY alert once a later change of the dependant is applied', async function() {
+      const docA = await builders
+        .metafile()
+        .path('alertroot')
+        .sides({ local: 1 })
+        .create()
+      const docB = await builders
+        .metafile()
+        .path('alertroot/child')
+        .sides({ local: 1 })
+        .create()
+
+      const changeA = {
+        changes: [{ rev: docA._rev }],
+        doc: docA,
+        id: docA._id,
+        seq: 60,
+        operation: { type: 'ADD', side: 'local' }
+      }
+      const changeB = {
+        changes: [{ rev: docB._rev }],
+        doc: docB,
+        id: docB._id,
+        seq: 61,
+        operation: { type: 'ADD', side: 'local' }
+      }
+
+      docA.skipped = syncErrors.USER_SKIPPED_CODE
+      await this.pouch.put(docA)
+
+      const getNextChangesStub = sinon.stub(this.sync, 'getNextChanges')
+      getNextChangesStub.onFirstCall().resolves([changeA, changeB])
+      sinon.stub(this.sync, 'apply').resolves()
+      sinon.stub(this.sync, 'scheduleRetry').resolves()
+      const emitSpy = sinon.spy(this.events, 'emit')
+
+      await this.sync.syncBatch()
+      should(emitSpy).have.been.calledWithMatch(
+        'user-alert',
+        { code: syncErrors.SKIPPED_DEPENDENCY_CODE },
+        changeB.seq
+      )
+
+      // B comes back from the feed, still skipped: its alert stays.
+      const skippedB = await this.pouch.byIdMaybe(docB._id)
+      if (!skippedB) throw new Error('the skipped doc is missing')
+      getNextChangesStub.onSecondCall().resolves([
+        {
+          ...changeB,
+          changes: [{ rev: skippedB._rev }],
+          doc: skippedB,
+          seq: 62
+        }
+      ])
+      emitSpy.resetHistory()
+      await this.sync.syncBatch()
+      should(emitSpy).not.have.been.calledWith('user-action-done')
+
+      // Merging a new revision of B clears its skip and B gets applied.
+      const updatedB = { ...skippedB }
+      delete updatedB.skipped
+      getNextChangesStub.onThirdCall().resolves([
+        {
+          ...changeB,
+          changes: [{ rev: updatedB._rev }],
+          doc: updatedB,
+          seq: 63
+        }
+      ])
+      await this.sync.syncBatch()
+      should(emitSpy).have.been.calledWithMatch(
+        'user-action-done',
+        { code: syncErrors.SKIPPED_DEPENDENCY_CODE },
+        changeB.seq
+      )
+
+      this.sync.getNextChanges.restore()
+      this.sync.apply.restore()
+      this.sync.scheduleRetry.restore()
+      emitSpy.restore()
+    })
+
+    it('removes the alert of a skipped child erased with its trashed parent folder', async function() {
+      const dir = await builders
+        .metadir()
+        .path('erasedroot')
+        .sides({ local: 1 })
+        .create()
+      const child = await builders
+        .metafile()
+        .path('erasedroot/child')
+        .sides({ local: 1 })
+        .create()
+      const childChange = {
+        changes: [{ rev: child._rev }],
+        doc: child,
+        id: child._id,
+        seq: 70,
+        operation: { type: 'ADD', side: 'local' }
+      }
+      await this.sync.skipChangeWithAlert(
+        childChange,
+        syncErrors.skippedDependencyErr(childChange, 'elsewhere')
+      )
+      const emitSpy = sinon.spy(this.events, 'emit')
+
+      await this.sync.trashWithParentOrByItself(dir, this.remote)
+
+      should(emitSpy).have.been.calledWithMatch(
+        'user-action-done',
+        { code: syncErrors.SKIPPED_DEPENDENCY_CODE },
+        childChange.seq
+      )
+
+      emitSpy.restore()
+    })
   })
 
   describe('retry exhaustion', () => {
@@ -1029,6 +1146,7 @@ describe('Multiple sync errors', function() {
             issue: null,
             side: null,
             links: null,
+            antivirus: null,
             lastSeenAt: Date.now()
           }
         ]

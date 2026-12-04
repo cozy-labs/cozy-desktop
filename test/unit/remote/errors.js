@@ -4,6 +4,7 @@
 const should = require('should')
 
 const { LocalFsError } = require('../../../core/local/errors')
+const { FetchError } = require('../../../core/remote/cozy')
 const remoteErrors = require('../../../core/remote/errors')
 
 const makeError = (message /*: string */, code /*: ?string */) => {
@@ -62,6 +63,86 @@ describe('Remote.wrapError', () => {
     })
 
     should(remoteErrors.wrapError(err)).be.equal(err)
+  })
+
+  describe('with a 451 response', () => {
+    const blockedErr = (code /*: string */, detail /*: string */) =>
+      new FetchError(
+        { status: 451 },
+        {
+          errors: [
+            {
+              status: '451',
+              title: 'Unavailable For Legal Reasons',
+              code,
+              detail
+            }
+          ]
+        }
+      )
+
+    it('returns an AntivirusBlocked error with the virus of an infected file', () => {
+      should(
+        remoteErrors.wrapError(
+          blockedErr(
+            'antivirus_blocked',
+            "Action 'download' is blocked for files with antivirus status 'infected' (detected: Eicar-Test-Signature)"
+          )
+        )
+      ).have.properties({
+        code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+        antivirus: {
+          action: 'download',
+          status: 'infected',
+          virusName: 'Eicar-Test-Signature'
+        }
+      })
+    })
+
+    it('returns an AntivirusBlocked error for a file being scanned', () => {
+      should(
+        remoteErrors.wrapError(
+          blockedErr(
+            'antivirus_blocked',
+            "Action 'download' is blocked for files with antivirus status 'pending'"
+          )
+        )
+      ).have.properties({
+        code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+        antivirus: { action: 'download', status: 'pending', virusName: null }
+      })
+    })
+
+    it('returns an AntivirusBlocked error for a blocked deletion', () => {
+      should(
+        remoteErrors.wrapError(
+          blockedErr(
+            'antivirus_blocked',
+            "Action 'delete' is blocked for files with antivirus status 'infected'"
+          )
+        )
+      ).have.properties({
+        code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+        antivirus: { action: 'delete', status: 'infected', virusName: null }
+      })
+    })
+
+    it('returns an AntivirusBlocked error without details when they cannot be read', () => {
+      should(
+        remoteErrors.wrapError(
+          blockedErr('antivirus_blocked', 'Blocked by the antivirus')
+        )
+      ).have.properties({
+        code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+        antivirus: { action: null, status: null, virusName: null }
+      })
+    })
+
+    it('returns an UnknownInvalidDataError for another 451 error', () => {
+      should(
+        remoteErrors.wrapError(blockedErr('other_reason', 'Blocked'))
+      ).have.property('code', remoteErrors.UNKNOWN_INVALID_DATA_ERROR_CODE)
+    })
   })
 })
 

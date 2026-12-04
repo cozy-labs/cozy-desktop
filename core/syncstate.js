@@ -40,6 +40,12 @@ export type UserAlert = {
     sizeBytes: ?number,
   },
   links: ?{ self: string },
+  // Action refused by the Twake Workplace antivirus and the file scan result
+  antivirus: ?{
+    action: ?string,
+    status: ?string,
+    virusName: ?string,
+  },
   status: UserActionStatus,
   lastSeenAt: ?number
 }
@@ -110,6 +116,7 @@ const makeAlert = (
       : null,
     links: links || null,
     prereqPath: err.prereqPath || null,
+    antivirus: err.antivirus || null,
     lastSeenAt: Date.now()
   }
 }

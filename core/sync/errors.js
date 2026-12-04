@@ -57,6 +57,7 @@ class SyncError extends Error {
   sideName: ?SideName
   originalErr: Error
   doc: SavedMetadata
+  antivirus: ?{ action: ?string, status: ?string, virusName: ?string }
   */
 
   constructor(

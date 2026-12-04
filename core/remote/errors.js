@@ -14,6 +14,7 @@ import type { FetchError } from 'cozy-stack-client'
 export type { FetchError }
 */
 
+const ANTIVIRUS_BLOCKED_CODE = 'AntivirusBlocked'
 const CONFLICTING_NAME_CODE = 'ConflictingName'
 const OAUTH_CLIENT_REVOKED_CODE = 'OAuthClientRevoked'
 const TWAKE_NOT_FOUND_CODE = 'TwakeNotFound'
@@ -314,6 +315,16 @@ const wrapError = (
             err
           })
         }
+      case 451:
+        if (errorCode(err) === 'antivirus_blocked') {
+          return new RemoteError({
+            code: ANTIVIRUS_BLOCKED_CODE,
+            message: 'The action is blocked by the Twake Workplace antivirus',
+            err,
+            extra: { antivirus: parseAntivirusDetail(detail(err)) }
+          })
+        }
+      // falls through
       default:
         if (status > 400 && status < 500) {
           return new RemoteError({
@@ -384,6 +395,27 @@ function detail(err /*: FetchError */) /*: ?string */ {
   return detail
 }
 
+function errorCode(err /*: FetchError */) /*: ?string */ {
+  const { errors } = err.reason || {}
+  const { code } = (errors && errors[0]) || {}
+  return code
+}
+
+// The stack only gives the blocked action and the scan status in the detail
+// of its 451 errors, followed by the virus name for infected files.
+const ANTIVIRUS_DETAIL_RE = /^Action '([^']+)' is blocked for files with antivirus status '([^']+)'(?: \(detected: (.+)\))?$/
+
+function parseAntivirusDetail(
+  detail /*: ?string */
+) /*: {| action: ?string, status: ?string, virusName: ?string |} */ {
+  const match = detail ? ANTIVIRUS_DETAIL_RE.exec(detail) : null
+  return {
+    action: match ? match[1] : null,
+    status: match ? match[2] : null,
+    virusName: match && match[3] ? match[3] : null
+  }
+}
+
 function isNetworkError(err /*: Error */) {
   return (
     err.name === 'FetchError' ||
@@ -446,6 +478,7 @@ module.exports = {
   RemoteError,
   UnreachableError,
   OAUTH_CLIENT_REVOKED_MESSAGE, // FIXME: should be removed once gui/main does not use it anymore
+  ANTIVIRUS_BLOCKED_CODE,
   CONFLICTING_NAME_CODE,
   OAUTH_CLIENT_REVOKED_CODE,
   TWAKE_NOT_FOUND_CODE,

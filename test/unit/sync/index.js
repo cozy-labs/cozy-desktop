@@ -686,6 +686,155 @@ describe('Sync', function() {
           should(this.sync.skipChange).have.been.calledWithMatch(change)
         })
       })
+
+      describe('when apply throws an ANTIVIRUS_BLOCKED_CODE error', () => {
+        const antivirus = {
+          action: 'download',
+          status: 'pending',
+          virusName: null
+        }
+        const antivirusBlockedErr = (errSideName, details) =>
+          new syncErrors.SyncError({
+            sideName: errSideName,
+            err: new remoteErrors.RemoteError({
+              code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+              err: new FetchError(
+                { status: 451 },
+                { errors: [{ status: '451', code: 'antivirus_blocked' }] }
+              ),
+              extra: { antivirus: details }
+            }),
+            doc: change.doc
+          })
+        const savedDoc = async pouch => {
+          const doc = await pouch.byIdMaybe(change.doc._id)
+          if (!doc) throw new Error('the skipped doc is missing')
+          return doc
+        }
+
+        beforeEach(function() {
+          sinon.spy(this.sync, 'registerBlockingCause')
+          sinon.spy(this.events, 'emit')
+        })
+        beforeEach('simulate error', async function() {
+          this.sync.lifecycle.transitionTo('done-start')
+          sinon
+            .stub(this.sync, 'apply')
+            .rejects(antivirusBlockedErr(sideName, antivirus))
+          await this.sync.syncBatch()
+          this.sync.apply.restore()
+        })
+        afterEach(function() {
+          this.sync.registerBlockingCause.restore()
+          this.events.emit.restore()
+        })
+
+        it('skips the change without blocking the synchronization', async function() {
+          should(this.sync.registerBlockingCause).not.have.been.called()
+          should(this.sync._blockedCauses.size).equal(0)
+          should(await this.pouch.byIdMaybe(change.doc._id)).have.property(
+            'skipped',
+            remoteErrors.ANTIVIRUS_BLOCKED_CODE
+          )
+        })
+
+        it('alerts the user with the antivirus details', function() {
+          should(this.events.emit).have.been.calledWithMatch(
+            'user-alert',
+            { code: remoteErrors.ANTIVIRUS_BLOCKED_CODE, antivirus },
+            seq
+          )
+        })
+
+        it('keeps the alert while the file stays skipped', async function() {
+          const doc = await savedDoc(this.pouch)
+          this.sync.getNextChanges
+            .withArgs(previousSeq)
+            .returns([{ ...change, doc, seq: seq + 1 }])
+          this.events.emit.resetHistory()
+          await this.sync.syncBatch()
+
+          should(this.events.emit).not.have.been.calledWith('user-action-done')
+        })
+
+        it('removes the alert once a later change of the file is applied', async function() {
+          // Merging the next revision of the file clears its skip
+          const doc = _.omit(await savedDoc(this.pouch), ['skipped'])
+          this.sync.getNextChanges
+            .withArgs(previousSeq)
+            .returns([{ ...change, doc, seq: seq + 2 }])
+          this.events.emit.resetHistory()
+          sinon.stub(this.sync, 'apply').resolves()
+          await this.sync.syncBatch()
+          this.sync.apply.restore()
+
+          should(this.events.emit).have.been.calledWithMatch(
+            'user-action-done',
+            { code: remoteErrors.ANTIVIRUS_BLOCKED_CODE },
+            seq
+          )
+        })
+      })
+
+      describe('when the remote antivirus refuses a local deletion', () => {
+        let deleted, deletion /*: Change */
+
+        beforeEach(async function() {
+          deleted = await builders
+            .metafile()
+            .path('infected')
+            .trashed()
+            .changedSide('local')
+            .create()
+          deletion = {
+            changes: [{ rev: deleted._rev }],
+            doc: deleted,
+            id: deleted._id,
+            seq: seq + 1,
+            operation: { type: 'DEL', side: 'remote' }
+          }
+          this.sync.getNextChanges.withArgs(previousSeq).returns([deletion])
+          // The stack may word its error detail differently over time
+          this.remote.trashAsync = sinon.stub().rejects(
+            new FetchError(
+              { status: 451 },
+              {
+                errors: [
+                  {
+                    status: '451',
+                    code: 'antivirus_blocked',
+                    detail: 'Deletion refused by the antivirus'
+                  }
+                ]
+              }
+            )
+          )
+          sinon.spy(this.events, 'emit')
+          this.sync.lifecycle.transitionTo('done-start')
+          await this.sync.syncBatch()
+        })
+        afterEach(function() {
+          this.events.emit.restore()
+        })
+
+        it('skips the deletion', async function() {
+          should(await this.pouch.byIdMaybe(deleted._id)).have.property(
+            'skipped',
+            remoteErrors.ANTIVIRUS_BLOCKED_CODE
+          )
+        })
+
+        it('alerts the user about the refused deletion', function() {
+          should(this.events.emit).have.been.calledWithMatch(
+            'user-alert',
+            {
+              code: remoteErrors.ANTIVIRUS_BLOCKED_CODE,
+              antivirus: { action: 'delete', status: null, virusName: null }
+            },
+            deletion.seq
+          )
+        })
+      })
     })
 
     it('calls updateFileMetadataAsync with previous revision for updated file metadata', async function() {
