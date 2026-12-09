@@ -25,7 +25,7 @@ $p = Start-Process -Wait -PassThru "$work\vs_BuildTools.exe" -ArgumentList "--qu
 if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "Build Tools: exit $($p.ExitCode)" }
 
 Step "Sources"
-tar -xzf "$work\src.tgz" -C $work
+cmd /c "tar -xzf `"$work\src.tgz`" -C `"$work`" 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "tar: exit $LASTEXITCODE" }
 
 $gyp = "$node\node_modules\npm\node_modules\node-gyp\bin\node-gyp.js"
@@ -34,9 +34,11 @@ $outputs = @()
 foreach ($m in $Modules -split " ") {
   Step "$m for Electron $ElectronVersion"
   Push-Location "$work\node_modules\$m"
-  & "$node\node.exe" $gyp rebuild --release --target=$ElectronVersion --arch=x64 --dist-url=https://electronjs.org/headers 2>&1 |
-    ForEach-Object { "    $_" } | Select-Object -Last 15
-  if ($LASTEXITCODE -ne 0) { throw "node-gyp $m`: exit $LASTEXITCODE" }
+  # through cmd: node-gyp writes its progress on stderr, which PowerShell 5 would raise as an error
+  $out = cmd /c "`"$node\node.exe`" `"$gyp`" rebuild --release --target=$ElectronVersion --arch=x64 --dist-url=https://electronjs.org/headers 2>&1"
+  $code = $LASTEXITCODE
+  $out | Select-Object -Last 15 | ForEach-Object { "    $_" }
+  if ($code -ne 0) { throw "node-gyp $m`: exit $code" }
   Pop-Location
   $built = Get-ChildItem "$work\node_modules\$m\build\Release\*.node"
   if (-not $built) { throw "$m`: no .node built" }
@@ -44,6 +46,6 @@ foreach ($m in $Modules -split " ") {
 }
 
 Step "natives.tgz: $($outputs -join ', ')"
-tar -czf "$work\natives.tgz" -C $work @outputs
+cmd /c "tar -czf `"$work\natives.tgz`" -C `"$work`" $($outputs -join ' ') 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "tar: exit $LASTEXITCODE" }
 Step "Done"
