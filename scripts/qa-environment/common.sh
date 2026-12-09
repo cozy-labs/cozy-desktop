@@ -29,9 +29,13 @@ compose() {
 }
 
 # node_run <command...>: in a Node container (the Node of .nvmrc), as the caller, with the caches of Yarn, Electron,
-# electron-builder and Elm in .qa-cache of the working tree (kept by twake-qa next to node_modules)
+# electron-builder and Elm in .qa-cache of the working tree (kept by twake-qa next to node_modules). In a git worktree
+# (twake-qa's), .git points to the main repository: it is mounted too, read only, for the git of Yarn's git dependencies.
 node_run() {
-  docker run --rm --network host -u "$(id -u):$(id -g)" -v "$REPO_DIR:$REPO_DIR" -w "$REPO_DIR" \
+  local git_dir mounts=()
+  git_dir="$(git -C "$REPO_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  [ -n "$git_dir" ] && [ "${git_dir#"$REPO_DIR"/}" = "$git_dir" ] && mounts=(-v "$git_dir:$git_dir:ro")
+  docker run --rm --network host -u "$(id -u):$(id -g)" -v "$REPO_DIR:$REPO_DIR" "${mounts[@]}" -w "$REPO_DIR" \
     -e HOME=/tmp -e QA_PLATFORM="$QA_PLATFORM" \
     -e YARN_CACHE_FOLDER="$REPO_DIR/.qa-cache/yarn" \
     -e ELECTRON_CACHE="$REPO_DIR/.qa-cache/electron" -e electron_config_cache="$REPO_DIR/.qa-cache/electron" \
