@@ -27,3 +27,6 @@ tmp
 debug.log
 yarn-error.log
 *.log
+
+# QA environment (scripts/qa-environment): the caches of its builds
+/.qa-cache
