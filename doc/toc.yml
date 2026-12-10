@@ -17,4 +17,6 @@
   - "Requirements": ./developer/requirements.md
   - "Setup": ./developer/setup.md
   - "Test": ./developer/setup.md
+- ADR:
+  - "Shared drives": ./adr/001-adr-shared-drives.md
 - Feddback: ./feedback.md
