@@ -1,0 +1,58 @@
+# The server side of the QA environment (start.sh): a Cozy Stack with CouchDB and Mailpit catching the emails it
+# sends. The instances are <uid>.cozy.test:<QA_STACK_PORT>: the stack listens on that port inside the network too,
+# under these names (the Linux desktop resolves them through the network; the Windows VM through its hosts file and
+# the port the host publishes), so that the URLs it builds work from everywhere.
+services:
+  couchdb:
+    image: couchdb:3
+    environment:
+      COUCHDB_USER: admin
+      COUCHDB_PASSWORD: password
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5984/ || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${QA_MAIL_PORT:?}:8025"
+
+  cozystack:
+    image: ${QA_STACK_IMAGE:-cozy/cozy-stack:latest}
+    pull_policy: always
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COZY_ADMIN_PASSPHRASE: cozy
+      COZY_PORT: "${QA_STACK_PORT:?}"
+    command: ["cozy-stack", "serve", "--dev"]
+    volumes:
+      - ./cozy.yml:/etc/cozy/cozy.yml:ro
+    ports:
+      - "127.0.0.1:${QA_STACK_PORT:?}:${QA_STACK_PORT:?}"
+    networks:
+      default:
+        # the instances of start.sh (QA_USERS: add theirs here) and their apps (flat subdomains)
+        aliases:
+          - cozy.test
+          - alice.cozy.test
+          - alice-drive.cozy.test
+          - alice-settings.cozy.test
+          - alice-home.cozy.test
+          - alice-store.cozy.test
+          - alice-notes.cozy.test
+          - bob.cozy.test
+          - bob-drive.cozy.test
+          - bob-settings.cozy.test
+          - bob-home.cozy.test
+          - bob-store.cozy.test
+          - bob-notes.cozy.test
+          - charlie.cozy.test
+          - charlie-drive.cozy.test
+          - charlie-settings.cozy.test
+          - charlie-home.cozy.test
+          - charlie-store.cozy.test
+          - charlie-notes.cozy.test
