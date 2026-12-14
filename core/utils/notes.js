@@ -115,7 +115,12 @@ const parseArchive = async archivePath => {
       filter: path => path === 'index.md'
     })
 
-    fse.createReadStream(archivePath).pipe(parser)
+    // .pipe() does not forward errors: without this listener, a file that
+    // vanishes or is locked between the existence check and the read emits an
+    // unhandled 'error' event and crashes the process.
+    const archive = fse.createReadStream(archivePath)
+    archive.on('error', reject)
+    archive.pipe(parser)
   })
 }
 
