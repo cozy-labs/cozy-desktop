@@ -381,10 +381,14 @@ or known in another feed, is ignored.
 The feed of a drive is read in batches. The deletions for a document unknown
 to the client make most of it (see the consequences): they are dropped from
 each batch as it is read, instead of being kept in memory until the whole
-feed is read. A document is unknown when it has no record and was not
-received in an earlier batch of the same reading: a document that is deleted
+feed is read. A document is unknown when it has no record. The client can
+tell it as soon as it receives the deletion: the feeds are read and their
+changes merged under the lock of PouchDB, as today, so no record gets a
+remote identifier meanwhile. One case remains: a document that is deleted
 while the feed is read can come in a batch, then as a deletion in a later
-one, and that deletion is kept.
+one. The client therefore keeps one change for each identifier of a feed,
+the last one it received: such a deletion is dropped with the document
+received before it, which is never created locally.
 
 Drives can be nested: a member can receive a drive and another one whose root
 lies inside the first. The documents of the inner drive then come in both
