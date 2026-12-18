@@ -312,15 +312,15 @@ drive, each with the client of its drive (decision 4). It analyses the
 changes of all the feeds together and feeds the same pipeline and the same
 PouchDB as today.
 
-The remote sequences are stored in a new document, `_local/remoteSeqs`, that
-maps each feed to its sequence. It replaces the current `_local/remoteSeq`
-document, which holds the sequence of the personal feed only. A migration
-copies that sequence into the new document, as the entry of the personal
-feed, and deletes the old document, so that existing installations do not
-start again from an initial fetch. PouchDB does not list `_local`
-documents, so the replication done when a migration rewrites records copies
-the sequence by its identifier: with one document for all the feeds, it does
-not need the list of drives.
+The sequence of the personal feed stays in the current `_local/remoteSeq`
+document. The sequences of the drives are stored in a new document,
+`_local/remoteSeqs`, that maps each drive to its sequence. No migration is
+needed, and a client that goes back to an older version finds the sequence
+of the personal feed where it left it: it does not start again from an
+initial fetch. PouchDB does not list `_local` documents, so the replication
+done when a migration rewrites records copies both documents by their
+identifiers: with one document for all the drives, it does not need the list
+of drives.
 
 The stack hides the paths of the owner's instance: the paths of a drive feed
 start with the name of the drive root. The desktop client replaces that first
@@ -971,8 +971,9 @@ the new doctype.
   moved by both, and end twice in the destination, once under another
   name. Two members who move the same directory at the same time are in
   the same case. Nothing is lost, and this is accepted for now.
-- PouchDB needs a migration for the remote sequence, and records gain the
-  drive they belong to.
+- PouchDB gains a document for the sequences of the drives, with no
+  migration of the remote sequence, and records gain the drive they belong
+  to.
 - Going back to a version of the client without shared drives support is not
   supported: nothing can be added to older versions to make them handle the
   local folders of the drives.
@@ -990,8 +991,8 @@ the new doctype.
 - The work can be delivered in small steps, each reviewable on its own:
   a creation applied before the deletion of a file with the same checksum,
   and the local copy of a file whose deletion is not applied yet; several
-  feeds in the watcher and the sequence migration; the round over every feed
-  and its reconciliation; drive discovery and the local folder; routed
+  feeds in the watcher and the sequences of the drives; the round over every
+  feed and its reconciliation; drive discovery and the local folder; routed
   writes; user-facing messages; local changes sent only after a round that
   succeeded.
 - The interface gains an alert for refused writes, with an action to try
