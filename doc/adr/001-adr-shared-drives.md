@@ -845,17 +845,20 @@ stack still creates the shortcuts of the drives, a move across the boundary
 of a drive destroys what changed in its source or is not paired, or a refused
 write cannot be told from an ended sharing. The code of the client can be
 released before them, with the flag left unset. An owner on another stack may
-still lack them (see the consequences). The drives are only synchronized when
-the instance has both flags: excluding a drive is the way to go on without a
-drive that does not answer (decision 8), and it needs the doctype. The client
-also needs the permission to read `io.cozy.sharings`, to follow the rights of
-the member (decision 2). It asks for it with the permission on the exclusions
-doctype, in one consent, so it has both or none. In the rest of this
-decision, the flag is set when both are, and it is removed when one of them
-is. The Settings app offers the drives and their folders for exclusion with
-both flags only. The flags are set for an instance, not for a device: with
-both, Settings also offers the drives for a device whose desktop client is
-too old to synchronize them, where excluding them has no effect.
+still lack them (see the consequences). The flag is also only set once the
+cost of reading the feeds has been measured on the instance of a real
+organization, for a member of several of its drives (see the consequences).
+The drives are only synchronized when the instance has both flags: excluding
+a drive is the way to go on without a drive that does not answer (decision
+8), and it needs the doctype. The client also needs the permission to read
+`io.cozy.sharings`, to follow the rights of the member (decision 2). It asks
+for it with the permission on the exclusions doctype, in one consent, so it
+has both or none. In the rest of this decision, the flag is set when both
+are, and it is removed when one of them is. The Settings app offers the
+drives and their folders for exclusion with both flags only. The flags are
+set for an instance, not for a device: with both, Settings also offers the
+drives for a device whose desktop client is too old to synchronize them,
+where excluding them has no effect.
 
 Without the flag, the client behaves as it does today: the drives are not
 represented, and there is no `Sharings` folder. The stack removes the
