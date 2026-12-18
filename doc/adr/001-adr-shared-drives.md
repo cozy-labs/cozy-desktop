@@ -811,6 +811,11 @@ and from the local configuration for tests. They are read when the
 synchronization starts. A change of a flag is taken into account at the next
 start, not while the client runs.
 
+The client keeps the values of the two flags it last read from the instance.
+When that reading fails, as when the client starts offline, it uses them:
+the drives are only frozen when the instance answered without a flag. Today
+a reading that fails cannot be told from an instance without any flag.
+
 `settings.partial-desktop-sync.doctype.enabled` is the flag of the
 exclusions doctype (decision 7). It is set once the stack of the instance
 has the doctype, and it is read by the desktop client and by the Settings
