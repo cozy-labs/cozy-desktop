@@ -998,6 +998,12 @@ the new doctype.
   again and an action to restore the remote state, and an alert for the
   local changes the `Sharings` folder does not accept, with its action to
   undo them, and an alert for a drive whose feed answers an error.
+- A refused write that stays makes each cycle of `Sync` read again the local
+  changes that follow it: the sequence of the local changes does not go past
+  a change that failed, as today. The changes already applied are read and
+  left out, in the local database only, and no request is sent for them.
+  This cost is accepted: the alert of the refused write lets the user undo
+  the change, which ends it.
 
 ## Alternatives considered
 
