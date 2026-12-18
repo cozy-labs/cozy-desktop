@@ -901,6 +901,7 @@ This design relies on work tracked outside this record.
 | [cozy-stack#5392](https://github.com/linagora/cozy-stack/issues/5392) | A document moved between instances keeps its dates and its metadata | Decisions 5 and 9 |
 | [cozy-stack#5573](https://github.com/linagora/cozy-stack/issues/5573) | The changes feed of a drive hides the files blocked by the antivirus from a desktop client | Decision 5 |
 | [cozy-stack#5711](https://github.com/linagora/cozy-stack/issues/5711) | The member's stack validates the documents it relays from another stack, their path first | Decision 5 |
+| [cozy-stack#5712](https://github.com/linagora/cozy-stack/issues/5712) | The changes feed of a drive does not send a file as a deletion when the stack could not read its parent directory | Decision 5 |
 | [cozy-stack#5556](https://github.com/linagora/cozy-stack/issues/5556) | The errors of the drive routes carry a code a client can read, a drive managed by another app included | Decision 10 |
 | [cozy-desktop#2529](https://github.com/cozy-labs/cozy-desktop/issues/2529) | A local document that cannot be trashed is moved to a system folder instead of being deleted | Decisions 7, 8 and 10 |
 | [cozy-desktop#2528](https://github.com/cozy-labs/cozy-desktop/issues/2528) | The client never follows a symbolic link of the synchronized folder | Decision 3 |
