@@ -575,20 +575,22 @@ and no file document: no changes feed emits anything at that moment. The
 client therefore follows the changes of its exclusions document, for the
 personal tree as for the drives: it subscribes to the realtime events of
 that document while it runs, and reads the document when it starts, to catch
-up with the changes made while it was stopped. The stack only accepts a
-realtime subscription from a client that can read the doctype, which is why
-the client needs a permission on it. It does not read `not_synchronized_on`
-anymore, and does not tell a directory included again by its revision, as
-it does today: that field is only kept for the older clients, and for an
-instance that does not have the flag of the doctype (decision 11). When an
-exclusion is added, it trashes the local folder as described in decision 10,
-with the local changes that were not synchronized yet: they are not sent,
-and they are kept until the user empties the trash. Nothing is propagated.
-When that folder is the root of a drive, the client also stops watching its
-feed. When an exclusion is removed, it fetches the folder again with its
-content, as it is on the remote side: what was trashed is not brought back.
-For the root of a drive, it represents the drive again and starts watching
-its feed.
+up with the changes made while it was stopped. An event sent while the
+connection is down is not sent again, so the document is also read again
+each time the subscription is restored, like the list of drives (decision
+2). The stack only accepts a realtime subscription from a client that can
+read the doctype, which is why the client needs a permission on it. It does
+not read `not_synchronized_on` anymore, and does not tell a directory
+included again by its revision, as it does today: that field is only kept
+for the older clients, and for an instance that does not have the flag of
+the doctype (decision 11). When an exclusion is added, it trashes the local
+folder as described in decision 10, with the local changes that were not
+synchronized yet: they are not sent, and they are kept until the user
+empties the trash. Nothing is propagated. When that folder is the root of a
+drive, the client also stops watching its feed. When an exclusion is
+removed, it fetches the folder again with its content, as it is on the
+remote side: what was trashed is not brought back. For the root of a drive,
+it represents the drive again and starts watching its feed.
 
 ### 8. Remote changes wait for every drive
 
