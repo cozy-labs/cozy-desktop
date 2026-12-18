@@ -391,7 +391,8 @@ them, with one local path and the list of the drives that serve it:
   path it already has, adds that drive to its record: it is not a move. With
   another local path, it was moved, even when its deletion is not read yet:
   the feeds are not read at the same instant, so the deletion can come in a
-  later round;
+  later round. The drive it left stays in its record until that deletion is
+  read;
 - a deletion received from a feed removes that drive from the record, and the
   document is deleted locally only when no drive serves it anymore;
 - the root of a drive is in the `Sharings` folder only when no other received
