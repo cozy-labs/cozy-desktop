@@ -378,6 +378,11 @@ local record with the drive of the feed, since the deletion itself does not
 say where the document was. A deletion for a document unknown to the client,
 or known in another feed, is ignored.
 
+The feed of a drive is read in batches. The deletions for a document unknown
+to the client make most of it (see the consequences): they are dropped from
+each batch as it is read, instead of being kept in memory until the whole
+feed is read.
+
 Drives can be nested: a member can receive a drive and another one whose root
 lies inside the first. The documents of the inner drive then come in both
 feeds, with the same identifiers. The client keeps one record for each of
