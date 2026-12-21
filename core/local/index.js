@@ -499,7 +499,7 @@ class Local /*:: implements Reader, Writer */ {
         sentry: true
       })
 
-      await this.moveToSystemTrash(doc)
+      await this.moveToDesktopTrash(doc)
     }
   }
 
@@ -508,8 +508,8 @@ class Local /*:: implements Reader, Writer */ {
    * The document is never deleted: if it cannot be moved, it stays in place and
    * the error is thrown.
    */
-  async moveToSystemTrash(doc /*: SavedMetadata */) /*: Promise<void> */ {
-    log.info('Moving to the system trash...', { path: doc.path })
+  async moveToDesktopTrash(doc /*: SavedMetadata */) /*: Promise<void> */ {
+    log.info('Moving to the desktop trash...', { path: doc.path })
 
     let trashDir
     try {
@@ -526,9 +526,9 @@ class Local /*:: implements Reader, Writer */ {
       const destination = path.join(trashDir, path.basename(doc.path))
       await fse.rename(path.join(this.syncPath, doc.path), destination)
 
-      log.info('Moved to the system trash', { path: doc.path, destination })
+      log.info('Moved to the desktop trash', { path: doc.path, destination })
     } catch (err) {
-      log.error('Could not move document to the system trash', {
+      log.error('Could not move document to the desktop trash', {
         path: doc.path,
         err,
         sentry: true

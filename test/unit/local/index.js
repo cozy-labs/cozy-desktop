@@ -780,9 +780,9 @@ describe('Local', function() {
     })
 
     context('when the document cannot be sent to the trash', () => {
-      const systemTrash = '.system-trash-twake-desktop'
+      const desktopTrash = '.system-trash-twake-desktop'
       const trashedPaths = async name => {
-        const trashPath = syncDir.abspath(systemTrash)
+        const trashPath = syncDir.abspath(desktopTrash)
         const dirs = await fse.readdir(trashPath)
         return dirs.map(dir => path.join(trashPath, dir, name))
       }
@@ -790,7 +790,7 @@ describe('Local', function() {
       beforeEach(() => trashMock.withFailingTrash())
       afterEach(() => trashMock.reset())
 
-      it('moves a file to a dated folder of the system trash', async function() {
+      it('moves a file to a dated folder of the desktop trash', async function() {
         const doc = builders
           .metafile()
           .path(path.normalize('dir/FILE-TO-DELETE'))
@@ -846,7 +846,7 @@ describe('Local', function() {
         should(contents.sort()).deepEqual(['first', 'second'])
       })
 
-      context('nor moved to the system trash', () => {
+      context('nor moved to the desktop trash', () => {
         beforeEach(() => {
           const err /*: Object */ = new Error('cross-device')
           err.code = 'EXDEV'
@@ -867,7 +867,7 @@ describe('Local', function() {
           })
 
           should(await fse.readFile(filePath, 'utf8')).equal('content')
-          should(await fse.readdir(syncDir.abspath(systemTrash))).be.empty()
+          should(await fse.readdir(syncDir.abspath(desktopTrash))).be.empty()
         })
       })
     })

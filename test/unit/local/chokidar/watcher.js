@@ -121,7 +121,7 @@ onPlatform('darwin', () => {
         this.prep.updateFile.called.should.be.false()
       })
 
-      it('ignores the system trash directory', async function() {
+      it('ignores the desktop trash directory', async function() {
         await fse.outputFile(
           path.join(this.syncPath, '.system-trash-twake-desktop/trashed/file'),
           'content'

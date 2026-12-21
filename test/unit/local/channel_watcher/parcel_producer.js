@@ -74,7 +74,7 @@ onPlatforms(['linux', 'win32'], () => {
         })
       })
 
-      it('skips the system trash directory whatever the ignore rules', async () => {
+      it('skips the desktop trash directory whatever the ignore rules', async () => {
         await syncDir.makeTree([
           '.system-trash-twake-desktop/',
           '.system-trash-twake-desktop/trashed/',
