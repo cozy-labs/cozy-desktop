@@ -9,6 +9,7 @@ const sinon = require('sinon')
 
 const conflictHelpers = require('./conflict')
 const { posixifyPath } = require('./context_dir')
+const { DriveTestHelpers } = require('./drives')
 const { LocalTestHelpers } = require('./local')
 const { RemoteTestHelpers } = require('./remote')
 const { Ignore } = require('../../../core/ignore')
@@ -36,6 +37,7 @@ class TestHelpers {
   /*::
   local: LocalTestHelpers
   remote: RemoteTestHelpers
+  drives: DriveTestHelpers
   pouch: Pouch
   prep: Prep
   events: SyncState
@@ -70,6 +72,12 @@ class TestHelpers {
     this.pouch = pouch
     this.local = localHelpers
     this.remote = remoteHelpers
+    this.drives = new DriveTestHelpers(remoteHelpers, {
+      config,
+      prep,
+      pouch,
+      events
+    })
 
     autoBind(this)
   }
@@ -87,6 +95,9 @@ class TestHelpers {
     this._sync.retryInterval = null
     await this._remote.stop()
     await this._local.stop()
+    // Before the user's instance: its shortcuts to the drives of the peer are
+    // destroyed by the stack along with the drives.
+    await this.drives.clean()
     return Promise.all([this.local.clean(), this.remote.clean()])
   }
 
