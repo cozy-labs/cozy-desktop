@@ -10,6 +10,8 @@ port module Ports exposing
     , autolaunch
     , chooseFolder
     , closeApp
+    , desktopTrashEmptied
+    , emptyDesktopTrash
     , focus
     , folder
     , folderError
@@ -19,6 +21,7 @@ port module Ports exposing
     , mail
     , manualStartSync
     , newRelease
+    , openDesktopTrash
     , openFile
     , quitAndInstall
     , registrationError
@@ -110,3 +113,12 @@ port reinitialization : (String -> msg) -> Sub msg
 
 
 port manualStartSync : () -> Cmd msg
+
+
+port openDesktopTrash : () -> Cmd msg
+
+
+port emptyDesktopTrash : () -> Cmd msg
+
+
+port desktopTrashEmptied : (Bool -> msg) -> Sub msg

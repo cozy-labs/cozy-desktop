@@ -97,6 +97,11 @@
   "Email Enter my Twake URL": "Enter my Twake URL",
   "Email Next": "Next",
 
+  "EmptyTrash Detail": "All the documents it contains will be permanently deleted from this computer.",
+  "EmptyTrash Message": "Are you sure you want to empty the Twake Desktop trash?",
+  "EmptyTrash OK": "Empty the trash",
+  "EmptyTrash Title": "Empty the trash",
+
   "Error Bad GLIBCXX version": "Your system has an old version of the glibc. You need to update your distribution, see https://cozy-labs.github.io/cozy-desktop/doc/usage/linux.html#supported-distributions",
   "Error Check that the note still exists either on your Twake Workplace or its owner's. This could also mean that the note is out of sync.": "Check that the note still exists either on your Twake Workplace or its owner's. This could also mean that the note is out of sync.",
   "Error Your Twake Workplace's disk space is saturated": "Your Twake Workplace's disk space is saturated",
@@ -291,6 +296,11 @@
   "Settings Your files won't be deleted.": "Your files won't be deleted.",
   "Settings Reinitialize": "Reinitialize",
   "Settings Selective synchronization": "Selective synchronization",
+  "Settings Twake Desktop trash": "Twake Desktop trash",
+  "Settings Documents your computer could not move to its own trash are kept in this folder.": "Documents your computer could not move to its own trash are kept in this folder.",
+  "Settings See the trash": "See the trash",
+  "Settings Empty the trash": "Empty the trash",
+  "Settings Some documents could not be deleted.": "Some documents could not be deleted.",
 
   "SyncDirEmpty Detail": "To avoid losing your data, this will not be synchronized. If you really want to reset the synchronization, you can just remove your Twake folder.",
   "SyncDirEmpty Message": "Looks like your Twake folder got emptied. Maybe it is on an external drive which is not plugged at the moment?",

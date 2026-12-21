@@ -1,8 +1,14 @@
 /* eslint-env mocha */
 
+const path = require('path')
+
+const { shell } = require('electron')
+const fse = require('fs-extra')
 const should = require('should')
 const sinon = require('sinon')
 
+const desktopTrash = require('../../../core/local/desktop_trash')
+const fsutils = require('../../../core/utils/fs')
 const TrayWM = require('../../../gui/js/tray.window')
 const { popoverBounds } = TrayWM
 
@@ -474,6 +480,53 @@ describe('tray.window', () => {
         cmd: 'retry',
         alert
       })
+    })
+  })
+
+  describe('desktop trash handlers', () => {
+    const trashPath = path.join('sync-dir', 'trash')
+    let handlers
+
+    beforeEach(() => {
+      handlers = TrayWM.prototype.ipcEvents.call({
+        desktop: { config: { trashPath } }
+      })
+      sinon.stub(shell, 'openPath').resolves('')
+      sinon.stub(fse, 'ensureDir').resolves()
+      sinon.stub(fsutils, 'hideOnWindows')
+      sinon.stub(desktopTrash, 'empty').resolves()
+    })
+    afterEach(() => sinon.restore())
+
+    it('opens the trash, created if missing', async () => {
+      await handlers['open-desktop-trash']()
+
+      should(fse.ensureDir).have.been.calledWith(trashPath)
+      should(fsutils.hideOnWindows).have.been.calledWith(trashPath)
+      should(shell.openPath).have.been.calledWith(trashPath)
+      sinon.assert.callOrder(fse.ensureDir, shell.openPath)
+    })
+
+    it('empties the trash and reports the success', async () => {
+      const event = { sender: { send: sinon.stub() } }
+
+      await handlers['empty-desktop-trash'](event)
+
+      should(desktopTrash.empty).have.been.calledWith(trashPath)
+      should(event.sender.send.args).deepEqual([
+        ['desktop-trash-emptied', true]
+      ])
+    })
+
+    it('reports a failure to empty the trash', async () => {
+      const event = { sender: { send: sinon.stub() } }
+      desktopTrash.empty.rejects(new Error('EBUSY'))
+
+      await handlers['empty-desktop-trash'](event)
+
+      should(event.sender.send.args).deepEqual([
+        ['desktop-trash-emptied', false]
+      ])
     })
   })
 })

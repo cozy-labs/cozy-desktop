@@ -2,6 +2,7 @@ port module Window.Tray.Settings exposing
     ( Model
     , Msg(..)
     , diskQuotaLine
+    , emptyDesktopTrashConfirmationId
     , gotDiskSpace
     , init
     , update
@@ -33,6 +34,11 @@ unlinkTwakeConfirmationId =
     Confirmation.newId "UnlinkTwakeRequested"
 
 
+emptyDesktopTrashConfirmationId : ConfirmationID
+emptyDesktopTrashConfirmationId =
+    Confirmation.newId "EmptyDesktopTrashRequested"
+
+
 
 -- MODEL
 
@@ -47,6 +53,8 @@ type alias Model =
     , busyQuitting : Bool
     , manualSyncRequested : Bool
     , reinitializationInProgress : Bool
+    , busyEmptyingDesktopTrash : Bool
+    , emptyingDesktopTrashFailed : Bool
     }
 
 
@@ -70,6 +78,8 @@ init version =
     , busyQuitting = False
     , manualSyncRequested = False
     , reinitializationInProgress = False
+    , busyEmptyingDesktopTrash = False
+    , emptyingDesktopTrashFailed = False
     }
 
 
@@ -91,6 +101,8 @@ type Msg
     | ConfirmationRequested Confirmation
     | GotConfirmation ( ConfirmationID, Bool )
     | GotReinitializationStatus String
+    | OpenDesktopTrash
+    | DesktopTrashEmptied Bool
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -138,6 +150,11 @@ update msg model =
             else if id == unlinkTwakeConfirmationId && confirmed == True then
                 ( { model | busyUnlinking = True }, Ports.unlinkTwake () )
 
+            else if id == emptyDesktopTrashConfirmationId && confirmed == True then
+                ( { model | busyEmptyingDesktopTrash = True, emptyingDesktopTrashFailed = False }
+                , Ports.emptyDesktopTrash ()
+                )
+
             else
                 ( model, Cmd.none )
 
@@ -151,6 +168,14 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        OpenDesktopTrash ->
+            ( model, Ports.openDesktopTrash () )
+
+        DesktopTrashEmptied success ->
+            ( { model | busyEmptyingDesktopTrash = False, emptyingDesktopTrashFailed = not success }
+            , Cmd.none
+            )
 
 
 
@@ -241,6 +266,13 @@ view helpers status model =
             h2 [] [ text (helpers.t "Settings Selective synchronization") ]
         , viewIf partialSyncEnabled <|
             selectiveSyncButton helpers model
+        , h2 [] [ text (helpers.t "Settings Twake Desktop trash") ]
+        , p [] [ text (helpers.t "Settings Documents your computer could not move to its own trash are kept in this folder.") ]
+        , openDesktopTrashButton helpers
+        , emptyDesktopTrashButton helpers model
+        , viewIf model.emptyingDesktopTrashFailed <|
+            p [ class "u-errorColorDark" ]
+                [ text (helpers.t "Settings Some documents could not be deleted.") ]
         , h2 [] [ text (helpers.t "Account About") ]
         , p []
             [ strong [] [ text (helpers.t "Account Account" ++ " ") ]
@@ -313,6 +345,39 @@ selectiveSyncButton helpers model =
         , href configurationUrl
         ]
         [ span [] [ text (helpers.t "Settings Configure") ] ]
+
+
+openDesktopTrashButton : Helpers -> Html Msg
+openDesktopTrashButton helpers =
+    a
+        [ class "c-btn c-btn--secondary"
+        , href "#"
+        , onClick OpenDesktopTrash
+        ]
+        [ span [] [ text (helpers.t "Settings See the trash") ] ]
+
+
+emptyDesktopTrashButton : Helpers -> Model -> Html Msg
+emptyDesktopTrashButton helpers model =
+    let
+        confirmation =
+            { id = emptyDesktopTrashConfirmationId
+            , title = helpers.t "EmptyTrash Title"
+            , message = helpers.t "EmptyTrash Message"
+            , detail = helpers.t "EmptyTrash Detail"
+            , mainAction = helpers.t "EmptyTrash OK"
+            }
+    in
+    a
+        [ class "c-btn c-btn--danger-outline"
+        , href "#"
+        , if model.busyEmptyingDesktopTrash then
+            attribute "aria-busy" "true"
+
+          else
+            onClick (ConfirmationRequested confirmation)
+        ]
+        [ span [] [ text (helpers.t "Settings Empty the trash") ] ]
 
 
 twakeLink : Model -> Html Msg

@@ -97,6 +97,11 @@
   "Email Enter my Twake URL": "Introducir mi URL de Twake",
   "Email Next": "Siguiente",
 
+  "EmptyTrash Detail": "Todos los documentos que contiene se eliminarán definitivamente de este ordenador.",
+  "EmptyTrash Message": "¿Está seguro de que desea vaciar la papelera de Twake Desktop?",
+  "EmptyTrash OK": "Vaciar la papelera",
+  "EmptyTrash Title": "Vaciar la papelera",
+
   "Error Bad GLIBCXX version": "Su sistema tiene una versión antigua de la glibc. Necesita actualizar su distribución, vea https://cozy-labs.github.io/cozy-desktop/doc/usage/linux.html#supported-distributions",
   "Error Check that the note still exists either on your Twake Workplace or its owner's. This could also mean that the note is out of sync.": "Compruebe que la nota sigue existiendo en su Twake Workplace o en el de su propietario. Esto también puede significar que la nota no está sincronizada.",
   "Error Your Twake Workplace's disk space is saturated": "El espacio en disco de su Twake Workplace está saturado",
@@ -291,6 +296,11 @@
   "Settings Your files won't be deleted.": "Sus archivos no serán borrados.",
   "Settings Reinitialize": "Reinicializar",
   "Settings Selective synchronization": "Sincronización selectiva",
+  "Settings Twake Desktop trash": "Papelera de Twake Desktop",
+  "Settings Documents your computer could not move to its own trash are kept in this folder.": "Los documentos que su ordenador no pudo mover a su propia papelera se conservan en esta carpeta.",
+  "Settings See the trash": "Ver la papelera",
+  "Settings Empty the trash": "Vaciar la papelera",
+  "Settings Some documents could not be deleted.": "Algunos documentos no se pudieron eliminar.",
 
   "SyncDirEmpty Detail": "Para evitar la pérdida de datos, estos no se sincronizarán. Si realmente desea restablecer la sincronización, sólo tiene que eliminar la carpeta Twake Desktop.",
   "SyncDirEmpty Message": "Mire si su carpeta Twake Desktop está llena. Quizás su disco duro no está conectado en este momento.",

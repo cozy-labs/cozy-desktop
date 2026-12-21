@@ -5,6 +5,7 @@ const path = require('path')
 const { enable: enableRemoteModule } = require('@electron/remote/main')
 const electron = require('electron')
 const { app, dialog, shell } = electron
+const fse = require('fs-extra')
 
 const { restart } = require('./actions')
 const autoLaunch = require('./autolaunch')
@@ -15,6 +16,8 @@ const WindowManager = require('./window_manager')
 const log = require('../../core/app').logger({
   component: 'GUI/Tray'
 })
+const desktopTrash = require('../../core/local/desktop_trash')
+const fsutils = require('../../core/utils/fs')
 const { openNote } = require('../utils/notes')
 const { openUrl } = require('../utils/urls')
 const { openInWeb } = require('../utils/web')
@@ -340,6 +343,26 @@ module.exports = class TrayWM extends WindowManager {
             })
             event.sender.send('reinitialization', 'failed')
           })
+      },
+      'open-desktop-trash': async () => {
+        const { trashPath } = this.desktop.config
+        try {
+          await fse.ensureDir(trashPath)
+          await fsutils.hideOnWindows(trashPath)
+          const err = await shell.openPath(trashPath)
+          if (err !== '') throw new Error(err)
+        } catch (err) {
+          log.error('Could not open desktop trash', { err, sentry: true })
+        }
+      },
+      'empty-desktop-trash': async (event /*: ElectronEvent */) => {
+        try {
+          await desktopTrash.empty(this.desktop.config.trashPath)
+          event.sender.send('desktop-trash-emptied', true)
+        } catch (err) {
+          log.error('Could not empty desktop trash', { err, sentry: true })
+          event.sender.send('desktop-trash-emptied', false)
+        }
       }
     }
   }

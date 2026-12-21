@@ -207,6 +207,7 @@ subscriptions model =
         , Settings.gotDiskSpace (SettingsMsg << Settings.UpdateDiskSpace)
         , Ports.autolaunch (SettingsMsg << Settings.AutoLaunchSet)
         , Ports.reinitialization (SettingsMsg << Settings.GotReinitializationStatus)
+        , Ports.desktopTrashEmptied (SettingsMsg << Settings.DesktopTrashEmptied)
 
         -- UserAlertPanel subscriptions
         , UserAlertPanel.showAlertsPanel (\visible -> UserAlertPanelMsg (UserAlertPanel.SetShowAlerts visible))

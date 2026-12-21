@@ -162,6 +162,16 @@ ipcRenderer.on('reinitialization', (event, status) => {
   elmectron.ports.reinitialization.send(status)
 })
 
+elmectron.ports.openDesktopTrash.subscribe(() => {
+  ipcRenderer.send('open-desktop-trash')
+})
+elmectron.ports.emptyDesktopTrash.subscribe(() => {
+  ipcRenderer.send('empty-desktop-trash')
+})
+ipcRenderer.on('desktop-trash-emptied', (event, success) => {
+  elmectron.ports.desktopTrashEmptied.send(success)
+})
+
 ipcRenderer.on('mail-sent', (event, err) => {
   err = errMessage(err)
   elmectron.ports.mail.send(err)

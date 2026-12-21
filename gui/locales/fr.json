@@ -97,6 +97,11 @@
   "Email Enter my Twake URL": "Utiliser l'URL de ma Twake Workplace",
   "Email Next": "Suivant",
 
+  "EmptyTrash Detail": "Tous les documents qu’elle contient seront définitivement supprimés de cet ordinateur.",
+  "EmptyTrash Message": "Confirmez-vous vouloir vider la corbeille de Twake Desktop ?",
+  "EmptyTrash OK": "Vider la corbeille",
+  "EmptyTrash Title": "Vider la corbeille",
+
   "Error Bad GLIBCXX version": "Votre système a une ancienne version de la glibc. Vous devriez mettre à jour votre distribution pour utiliser Twake Desktop, cf https://cozy-labs.github.io/cozy-desktop/doc/usage/linux.html#supported-distributions",
   "Error Check that the note still exists either on your Twake Workplace or its owner's. This could also mean that the note is out of sync.": "Vérifiez que la note existe toujours sur votre Twake Workplace ou celle de son propriétaire. Cela peut aussi vouloir dire que la note n'est plus synchronisée.",
   "Error Your Twake Workplace's disk space is saturated": "L'espace de stockage de votre Twake Workplace est saturé",
@@ -291,6 +296,11 @@
   "Settings Your files won't be deleted.": "Vos fichiers ne seront pas supprimés.",
   "Settings Reinitialize": "Réinitialiser",
   "Settings Selective synchronization": "Synchronisation sélective",
+  "Settings Twake Desktop trash": "Corbeille de Twake Desktop",
+  "Settings Documents your computer could not move to its own trash are kept in this folder.": "Les documents que votre ordinateur n’a pas pu placer dans sa propre corbeille sont conservés dans ce dossier.",
+  "Settings See the trash": "Voir la corbeille",
+  "Settings Empty the trash": "Vider la corbeille",
+  "Settings Some documents could not be deleted.": "Certains documents n’ont pas pu être supprimés.",
 
   "SyncDirEmpty Detail": "Afin d'éviter toute perte de données, ces changements ne seront pas synchronisés. Si vous souhaitez vraiment réinitialiser la synchronisation, vous pouvez simplement supprimer votre dossier Twake Desktop.",
   "SyncDirEmpty Message": "Il semblerait que votre dossier Twake Desktop ait été vidé. Peut-être se trouve-t-il sur un disque externe qui n'est pas connecté actuellement ?",
