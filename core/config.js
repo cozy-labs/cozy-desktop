@@ -171,6 +171,15 @@ class Config {
     return path.join(this.syncPath, TRASH_DIR_NAME)
   }
 
+  // Whether old documents are automatically deleted from `trashPath`
+  get autoPurgeDesktopTrash() /*: boolean */ {
+    return this.fileConfig.autoPurgeDesktopTrash || false
+  }
+
+  set autoPurgeDesktopTrash(enabled /*: boolean */) {
+    this.fileConfig.autoPurgeDesktopTrash = enabled
+  }
+
   // Return the URL of the cozy instance
   get cozyUrl() /*: string */ {
     return this.fileConfig.url

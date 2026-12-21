@@ -6,11 +6,37 @@
 
 const path = require('path')
 
+const { validName } = require('../utils/fs')
 const { logger } = require('../utils/logger')
+
+/*::
+import type { Config } from '../config'
+*/
 
 const log = logger({
   component: 'DesktopTrash'
 })
+
+const DAY = 24 * 60 * 60 * 1000
+const AUTO_PURGE_INTERVAL = DAY
+const RETENTION = 30 * DAY
+
+// e.g. 2026-12-21T10_01_03.332Z-eU31xR
+const ENTRY_REGEXP = /^(\d{4}-\d{2}-\d{2}T\d{2})_(\d{2})_(\d{2}\.\d{3}Z)-\w{6}$/
+
+/** Prefix of the directory created for a document trashed at the given date.
+ *
+ * It must be completed by `mkdtemp`.
+ */
+function entryPrefix(date /*: Date */) /*: string */ {
+  return `${validName(date.toISOString())}-`
+}
+
+// Returns `NaN` when the entry was not created by us
+function trashedAt(name /*: string */) /*: number */ {
+  const [, hours, minutes, seconds] = name.match(ENTRY_REGEXP) || []
+  return Date.parse(`${hours}:${minutes}:${seconds}`)
+}
 
 /** Permanently delete the whole content of the desktop trash.
  *
@@ -19,6 +45,32 @@ const log = logger({
  */
 async function empty(trashPath /*: string */) /*: Promise<void> */ {
   await deleteEntries(trashPath, await list(trashPath))
+}
+
+/** Permanently delete the documents trashed more than 30 days ago. */
+async function purge(
+  trashPath /*: string */,
+  now /*: Date */ = new Date()
+) /*: Promise<void> */ {
+  const names = await list(trashPath)
+  await deleteEntries(
+    trashPath,
+    names.filter(name => now.getTime() - trashedAt(name) > RETENTION)
+  )
+}
+
+/** Purge the desktop trash if the user asked for it.
+ *
+ * It never rejects, as this must not prevent the synchronization.
+ */
+async function autoPurge(config /*: Config */) /*: Promise<void> */ {
+  if (!config.autoPurgeDesktopTrash) return
+
+  try {
+    await purge(config.trashPath)
+  } catch (err) {
+    log.error('Could not purge the desktop trash', { err, sentry: true })
+  }
 }
 
 async function list(trashPath /*: string */) /*: Promise<string[]> */ {
@@ -71,5 +123,9 @@ function originalFs() {
 }
 
 module.exports = {
-  empty
+  AUTO_PURGE_INTERVAL,
+  autoPurge,
+  empty,
+  entryPrefix,
+  purge
 }

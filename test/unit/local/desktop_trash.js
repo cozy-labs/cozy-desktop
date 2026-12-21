@@ -102,4 +102,71 @@ describe('core/local/desktop_trash', () => {
       })
     })
   })
+
+  const DAY = 24 * 60 * 60 * 1000
+  const makeEntry = async date => {
+    await fse.ensureDir(trashPath)
+    const entry = await fse.mkdtemp(
+      path.join(trashPath, desktopTrash.entryPrefix(date))
+    )
+    await fse.outputFile(path.join(entry, 'file'), 'content')
+    return path.basename(entry)
+  }
+
+  describe('purge', () => {
+    const now = new Date('2026-12-21T10:01:03.332Z')
+
+    it('only deletes documents trashed more than 30 days ago', async () => {
+      await makeEntry(new Date(now.getTime() - 30 * DAY - 1))
+      const kept = [
+        await makeEntry(new Date(now.getTime() - 30 * DAY)),
+        await makeEntry(now),
+        await makeEntry(new Date(now.getTime() + 60 * DAY))
+      ]
+
+      await desktopTrash.purge(trashPath, now)
+
+      should((await fse.readdir(trashPath)).sort()).deepEqual(kept)
+    })
+
+    it('keeps entries we did not create', async () => {
+      const names = [
+        '2020-01-01',
+        '2020-01-01T10_01_03.332Z-eU31xR.bak',
+        '2020-99-99T10_01_03.332Z-eU31xR',
+        'document'
+      ]
+      for (const name of names) await fse.ensureDir(path.join(trashPath, name))
+
+      await desktopTrash.purge(trashPath, now)
+
+      should((await fse.readdir(trashPath)).sort()).deepEqual(names)
+    })
+  })
+
+  describe('autoPurge', () => {
+    beforeEach(() => makeEntry(new Date(Date.now() - 31 * DAY)))
+
+    it('does nothing when it is disabled', async function() {
+      await desktopTrash.autoPurge(this.config)
+
+      should(await fse.readdir(trashPath)).have.length(1)
+    })
+
+    it('deletes old documents when it is enabled', async function() {
+      this.config.autoPurgeDesktopTrash = true
+
+      await desktopTrash.autoPurge(this.config)
+
+      should(await fse.readdir(trashPath)).be.empty()
+    })
+
+    it('never rejects', async function() {
+      this.config.autoPurgeDesktopTrash = true
+      await fse.remove(trashPath)
+      await fse.outputFile(trashPath, 'not a directory')
+
+      await should(desktopTrash.autoPurge(this.config)).be.fulfilled()
+    })
+  })
 })

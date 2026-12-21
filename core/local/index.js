@@ -13,6 +13,7 @@ const autoBind = require('auto-bind')
 const bluebird = require('bluebird')
 const fse = require('fs-extra')
 
+const desktopTrash = require('./desktop_trash')
 const { LocalFsError } = require('./errors')
 const stater = require('./stater')
 const metadata = require('../metadata')
@@ -20,7 +21,7 @@ const syncDir = require('./sync_dir')
 const watcher = require('./watcher')
 const { NOTE_MIME_TYPE } = require('../remote/constants')
 const { isRetryableNetworkError } = require('../remote/errors')
-const { hideOnWindows, validName } = require('../utils/fs')
+const { hideOnWindows } = require('../utils/fs')
 const { logger } = require('../utils/logger')
 const { measureTime } = require('../utils/perfs')
 const sentry = require('../utils/sentry')
@@ -75,11 +76,13 @@ export type LocalOptions = {
 class Local /*:: implements Reader, Writer */ {
   /*::
   name: SideName
+  config: Config
   prep: Prep
   pouch: Pouch
   events: EventEmitter
   syncPath: string
   syncDirCheckInterval: IntervalID
+  autoPurgeInterval: IntervalID
   tmpPath: string
   trashPath: string
   sendToTrash: (string) => Promise<void>
@@ -89,6 +92,7 @@ class Local /*:: implements Reader, Writer */ {
 
   constructor(opts /*: LocalOptions */) {
     this.name = 'local'
+    this.config = opts.config
     this.prep = opts.prep
     this.pouch = opts.pouch
     this.events = opts.events
@@ -114,24 +118,37 @@ class Local /*:: implements Reader, Writer */ {
   start() {
     syncDir.ensureExistsSync(this)
     this.syncDirCheckInterval = syncDir.startIntervalCheck(this)
+    this.startAutoPurge()
     return this.watcher.start()
   }
 
   resume() {
     syncDir.ensureExistsSync(this)
     this.syncDirCheckInterval = syncDir.startIntervalCheck(this)
+    this.startAutoPurge()
     return this.watcher.resume()
   }
 
   suspend() {
     clearInterval(this.syncDirCheckInterval)
+    clearInterval(this.autoPurgeInterval)
     return this.watcher.suspend()
   }
 
   /** Stop watching the file system */
   stop() {
     clearInterval(this.syncDirCheckInterval)
+    clearInterval(this.autoPurgeInterval)
     return this.watcher.stop()
+  }
+
+  // The option is read at each run as the user can change it at any time
+  startAutoPurge() {
+    desktopTrash.autoPurge(this.config)
+    this.autoPurgeInterval = setInterval(
+      () => desktopTrash.autoPurge(this.config),
+      desktopTrash.AUTO_PURGE_INTERVAL
+    )
   }
 
   /** Create a readable stream for the given doc */
@@ -518,8 +535,9 @@ class Local /*:: implements Reader, Writer */ {
 
       // `rename` can overwrite its destination, so each document gets its own
       // directory.
-      const date = validName(new Date().toISOString())
-      trashDir = await fse.mkdtemp(path.join(this.trashPath, `${date}-`))
+      trashDir = await fse.mkdtemp(
+        path.join(this.trashPath, desktopTrash.entryPrefix(new Date()))
+      )
 
       // XXX: Don't use `fse.move`, which copies then deletes the document when
       // it is on another volume.

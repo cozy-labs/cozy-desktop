@@ -183,6 +183,19 @@ describe('core/config', function() {
       })
     })
 
+    describe('autoPurgeDesktopTrash', function() {
+      it('is disabled by default', function() {
+        should(this.config.autoPurgeDesktopTrash).be.false()
+      })
+
+      it('is saved with the config', function() {
+        this.config.autoPurgeDesktopTrash = true
+        this.config.persist()
+        const configLoaded = config.load(path.dirname(this.config.configPath))
+        should(configLoaded.autoPurgeDesktopTrash).be.true()
+      })
+    })
+
     describe('CozyUrl', function() {
       it('returns the set Cozy URL', function() {
         this.config.cozyUrl = 'https://cozy.example.com'

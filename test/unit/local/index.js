@@ -10,6 +10,7 @@ const sinon = require('sinon')
 
 const { TMP_DIR_NAME } = require('../../../core/config')
 const { Local } = require('../../../core/local')
+const desktopTrash = require('../../../core/local/desktop_trash')
 const Builders = require('../../support/builders')
 const { createTrashMock } = require('../../support/doubles/fs')
 const configHelpers = require('../../support/helpers/config')
@@ -66,6 +67,41 @@ describe('Local', function() {
     it('has a side name', function() {
       should(this.local.name).eql('local')
     })
+  })
+
+  describe('desktop trash auto-purge', function() {
+    const DAY = 24 * 60 * 60 * 1000
+    let clock
+
+    beforeEach(function() {
+      clock = sinon.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+      sinon.stub(desktopTrash, 'autoPurge').resolves()
+      for (const method of ['start', 'resume', 'suspend', 'stop']) {
+        sinon.stub(this.local.watcher, method).resolves()
+      }
+    })
+    afterEach(() => {
+      sinon.restore()
+      clock.restore()
+    })
+
+    for (const [begin, end] of [
+      ['start', 'stop'],
+      ['resume', 'suspend']
+    ]) {
+      it(`runs on ${begin} then every day until ${end}`, async function() {
+        await this.local[begin]()
+        should(desktopTrash.autoPurge).have.been.calledOnce()
+        should(desktopTrash.autoPurge).have.been.calledWith(this.config)
+
+        clock.tick(DAY)
+        should(desktopTrash.autoPurge).have.been.calledTwice()
+
+        await this.local[end]()
+        clock.tick(DAY)
+        should(desktopTrash.autoPurge).have.been.calledTwice()
+      })
+    }
   })
 
   describe('createReadStream', function() {
