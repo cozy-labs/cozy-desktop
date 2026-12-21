@@ -51,6 +51,19 @@ suite =
                             [ button "Settings Empty the trash" >> Query.hasNot [ busy ]
                             , view >> Query.has [ failure ]
                             ]
+            , test "is not purged automatically by default" <|
+                \_ ->
+                    Settings.init "1.0.0"
+                        |> Expect.all
+                            [ autoPurge >> Query.has [ Selector.checked False ]
+                            , autoPurge >> Event.simulate (Event.check True) >> Event.expect (SetAutoPurge True)
+                            ]
+            , test "shows when it is purged automatically" <|
+                \_ ->
+                    Settings.init "1.0.0"
+                        |> update (AutoPurgeSet True)
+                        |> autoPurge
+                        |> Query.has [ Selector.checked True ]
             ]
         ]
 
@@ -75,6 +88,11 @@ button : String -> Settings.Model -> Query.Single Msg
 button label model =
     view model
         |> Query.find [ Selector.tag "a", Selector.containing [ Selector.text label ] ]
+
+
+autoPurge : Settings.Model -> Query.Single Msg
+autoPurge model =
+    view model |> Query.find [ Selector.id "auto-purge" ]
 
 
 busy : Selector.Selector

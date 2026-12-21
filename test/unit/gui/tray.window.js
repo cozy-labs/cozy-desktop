@@ -528,5 +528,19 @@ describe('tray.window', () => {
         ['desktop-trash-emptied', false]
       ])
     })
+
+    it('saves the auto-purge preference', () => {
+      const saved = []
+      const config = {
+        autoPurgeDesktopTrash: false,
+        persist: () => saved.push(config.autoPurgeDesktopTrash)
+      }
+      handlers = TrayWM.prototype.ipcEvents.call({ desktop: { config } })
+
+      handlers['set-auto-purge']({}, true)
+      handlers['set-auto-purge']({}, false)
+
+      should(saved).deepEqual([true, false])
+    })
   })
 })

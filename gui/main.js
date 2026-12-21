@@ -167,6 +167,7 @@ const showWindow = async bounds => {
     await trayWindow.show(bounds)
 
     trayWindow.sendSyncConfig()
+    trayWindow.send('auto-purge', desktop.config.autoPurgeDesktopTrash)
 
     const files = await lastFiles.list()
     for (const file of files) {

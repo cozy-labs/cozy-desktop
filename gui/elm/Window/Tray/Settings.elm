@@ -55,6 +55,7 @@ type alias Model =
     , reinitializationInProgress : Bool
     , busyEmptyingDesktopTrash : Bool
     , emptyingDesktopTrashFailed : Bool
+    , autoPurge : Bool
     }
 
 
@@ -80,6 +81,7 @@ init version =
     , reinitializationInProgress = False
     , busyEmptyingDesktopTrash = False
     , emptyingDesktopTrashFailed = False
+    , autoPurge = False
     }
 
 
@@ -103,6 +105,8 @@ type Msg
     | GotReinitializationStatus String
     | OpenDesktopTrash
     | DesktopTrashEmptied Bool
+    | SetAutoPurge Bool
+    | AutoPurgeSet Bool
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -176,6 +180,12 @@ update msg model =
             ( { model | busyEmptyingDesktopTrash = False, emptyingDesktopTrashFailed = not success }
             , Cmd.none
             )
+
+        SetAutoPurge autoPurge ->
+            ( { model | autoPurge = autoPurge }, Ports.setAutoPurge autoPurge )
+
+        AutoPurgeSet autoPurge ->
+            ( { model | autoPurge = autoPurge }, Cmd.none )
 
 
 
@@ -268,6 +278,20 @@ view helpers status model =
             selectiveSyncButton helpers model
         , h2 [] [ text (helpers.t "Settings Twake Desktop trash") ]
         , p [] [ text (helpers.t "Settings Documents your computer could not move to its own trash are kept in this folder.") ]
+        , div [ class "coz-form-toggle" ]
+            [ span [ class "toggle" ]
+                [ input
+                    [ type_ "checkbox"
+                    , checked model.autoPurge
+                    , id "auto-purge"
+                    , class "checkbox"
+                    , onCheck SetAutoPurge
+                    ]
+                    []
+                , label [ class "label", for "auto-purge" ] []
+                ]
+            , text (helpers.t "Settings Permanently delete these documents after 30 days")
+            ]
         , openDesktopTrashButton helpers
         , emptyDesktopTrashButton helpers model
         , viewIf model.emptyingDesktopTrashFailed <|

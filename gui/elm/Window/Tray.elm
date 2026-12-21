@@ -208,6 +208,7 @@ subscriptions model =
         , Ports.autolaunch (SettingsMsg << Settings.AutoLaunchSet)
         , Ports.reinitialization (SettingsMsg << Settings.GotReinitializationStatus)
         , Ports.desktopTrashEmptied (SettingsMsg << Settings.DesktopTrashEmptied)
+        , Ports.autoPurge (SettingsMsg << Settings.AutoPurgeSet)
 
         -- UserAlertPanel subscriptions
         , UserAlertPanel.showAlertsPanel (\visible -> UserAlertPanelMsg (UserAlertPanel.SetShowAlerts visible))

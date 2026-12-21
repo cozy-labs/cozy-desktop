@@ -7,6 +7,7 @@
 
 port module Ports exposing
     ( autoLauncher
+    , autoPurge
     , autolaunch
     , chooseFolder
     , closeApp
@@ -29,6 +30,7 @@ port module Ports exposing
     , reinitializeSynchronization
     , remove
     , sendMail
+    , setAutoPurge
     , showHelp
     , showInParent
     , startSync
@@ -122,3 +124,9 @@ port emptyDesktopTrash : () -> Cmd msg
 
 
 port desktopTrashEmptied : (Bool -> msg) -> Sub msg
+
+
+port setAutoPurge : Bool -> Cmd msg
+
+
+port autoPurge : (Bool -> msg) -> Sub msg

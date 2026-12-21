@@ -171,6 +171,12 @@ elmectron.ports.emptyDesktopTrash.subscribe(() => {
 ipcRenderer.on('desktop-trash-emptied', (event, success) => {
   elmectron.ports.desktopTrashEmptied.send(success)
 })
+ipcRenderer.on('auto-purge', (event, enabled) => {
+  elmectron.ports.autoPurge.send(enabled)
+})
+elmectron.ports.setAutoPurge.subscribe(enabled => {
+  ipcRenderer.send('set-auto-purge', enabled)
+})
 
 ipcRenderer.on('mail-sent', (event, err) => {
   err = errMessage(err)

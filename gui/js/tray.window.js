@@ -363,6 +363,13 @@ module.exports = class TrayWM extends WindowManager {
           log.error('Could not empty desktop trash', { err, sentry: true })
           event.sender.send('desktop-trash-emptied', false)
         }
+      },
+      'set-auto-purge': (
+        event /*: ElectronEvent */,
+        enabled /*: boolean */
+      ) => {
+        this.desktop.config.autoPurgeDesktopTrash = enabled
+        this.desktop.config.persist()
       }
     }
   }
