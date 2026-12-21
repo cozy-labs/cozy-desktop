@@ -140,12 +140,19 @@ profile twake-desktop "/path/to/Twake-Desktop-x86_64.AppImage" flags=(unconfined
 }
 ```
 
+Keep the `userns,` line: without it, Ubuntu still blocks the sandbox and the
+application cannot start.
+
 Then load the profile and restart the application:
 ```bash
 sudo apparmor_parser -r /etc/apparmor.d/twake-desktop
 ```
 
 The profile has to be updated if you move or rename the AppImage.
+
+The profile applies to any file at this path. If the AppImage is in your home
+directory, a malicious program running with your account could replace it and use
+the permission that Ubuntu restricts.
 
 ## Where are the application files?
 

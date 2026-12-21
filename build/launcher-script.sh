@@ -57,8 +57,10 @@ APPARMOR_RESTRICTS_USERNS=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_
 function isSandboxBlockedByAppArmor() {
     [[ $APPARMOR_RESTRICTS_USERNS == 1 ]] || return
 
-    # The restriction only applies to processes without an AppArmor profile. The
-    # app inherits the profile of this script, if there is one for the AppImage.
+    # Processes without an AppArmor profile are always restricted. Those with a
+    # profile need its `userns` rule: we assume that it is there, as we ask for it
+    # in the documentation. The app inherits the profile of this script, if there
+    # is one for the AppImage.
     [[ $(cat /proc/self/attr/current 2>/dev/null) == unconfined ]]
 }
 
