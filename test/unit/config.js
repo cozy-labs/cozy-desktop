@@ -175,6 +175,14 @@ describe('core/config', function() {
       })
     })
 
+    describe('trashPath', function() {
+      it('is at the root of the synchronized folder', function() {
+        should(this.config.trashPath).equal(
+          path.join(this.config.syncPath, '.system-trash-twake-desktop')
+        )
+      })
+    })
+
     describe('CozyUrl', function() {
       it('returns the set Cozy URL', function() {
         this.config.cozyUrl = 'https://cozy.example.com'

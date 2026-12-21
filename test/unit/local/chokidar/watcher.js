@@ -120,6 +120,18 @@ onPlatform('darwin', () => {
         this.prep.addFile.called.should.be.false()
         this.prep.updateFile.called.should.be.false()
       })
+
+      it('ignores the desktop trash directory', async function() {
+        await fse.outputFile(
+          path.join(this.syncPath, '.system-trash-twake-desktop/trashed/file'),
+          'content'
+        )
+        this.prep.putFolderAsync = sinon.stub().resolves()
+        this.prep.addFileAsync = sinon.stub().resolves()
+        await this.watcher.start()
+        should(this.prep.putFolderAsync).not.have.been.called()
+        should(this.prep.addFileAsync).not.have.been.called()
+      })
     })
 
     describe('stop', () => {

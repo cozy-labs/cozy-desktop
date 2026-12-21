@@ -174,11 +174,15 @@ class Producer {
     event /*: ParcelEvent */,
     { fromScan = false } /*: { fromScan: boolean } */
   ) /*: Promise<?ChannelEvent> */ {
-    // Completely skip events for Desktop's temporary files
+    // Completely skip events for Desktop's temporary and trashed files
     if (event.path === this.config.syncPath) {
       return null
     }
-    if (/(^|[/\\])\.system-tmp-(cozy-drive|twake-desktop)/.test(event.path)) {
+    if (
+      /(^|[/\\])\.system-(tmp-cozy-drive|(tmp|trash)-twake-desktop)/.test(
+        event.path
+      )
+    ) {
       return null
     }
 

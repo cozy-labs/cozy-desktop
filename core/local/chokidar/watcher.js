@@ -134,8 +134,9 @@ class LocalWatcher {
     this.watcher = chokidar.watch('.', {
       // Let paths in events be relative to this base path
       cwd: this.syncPath,
-      // Ignore our own .system-tmp-twake-desktop directory (and legacy .system-tmp-cozy-drive)
-      ignored: /(^|[\/\\])\.system-tmp-(cozy-drive|twake-desktop)/, // eslint-disable-line no-useless-escape
+      // Ignore our own .system-tmp-twake-desktop and .system-trash-twake-desktop
+      // directories (and legacy .system-tmp-cozy-drive)
+      ignored: /(^|[\/\\])\.system-(tmp-cozy-drive|(tmp|trash)-twake-desktop)/, // eslint-disable-line no-useless-escape
       // Don't follow symlinks
       followSymlinks: false,
       // The stats object is used in methods below

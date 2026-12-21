@@ -46,6 +46,8 @@ const LEGACY_IGNORE_RULES_FILE_NAME = '.cozyignore'
 const TMP_DIR_NAME = '.system-tmp-twake-desktop'
 const LEGACY_TMP_DIR_NAME = '.system-tmp-cozy-desktop'
 
+const TRASH_DIR_NAME = '.system-trash-twake-desktop'
+
 const WINDOWS_DATE_MIGRATION_APP_VERSION = '3.28.1'
 const WINDOWS_DATE_MIGRATION_FLAG = 'roundWindowsDatesToSecondInInitialDiff'
 
@@ -162,6 +164,11 @@ class Config {
       newName: TMP_DIR_NAME,
       legacyName: LEGACY_TMP_DIR_NAME
     })
+  }
+
+  // Path to the local folder keeping documents the OS could not trash
+  get trashPath() /*: string */ {
+    return path.join(this.syncPath, TRASH_DIR_NAME)
   }
 
   // Return the URL of the cozy instance

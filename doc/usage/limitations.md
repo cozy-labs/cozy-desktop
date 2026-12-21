@@ -7,6 +7,8 @@ simple and easy. So, it has some limitations:
 
 - Files and folders named like this are ignored:
   - `.system-tmp-twake-desktop` (they are used to keep internal state)
+  - `.system-trash-twake-desktop` (it keeps the documents that could not be
+    sent to the trash of the operating system)
   - `_design` (special meaning for pouchdb/couchdb)
 
 - It's not a particularly good idea to share code with Twake Desktop:
