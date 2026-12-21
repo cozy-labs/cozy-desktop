@@ -1,4 +1,5 @@
 [ignore]
+<PROJECT_ROOT>/.claude/.*
 <PROJECT_ROOT>/build/.*
 <PROJECT_ROOT>/coverage/.*
 <PROJECT_ROOT>/db/.*
