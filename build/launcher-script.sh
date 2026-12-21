@@ -52,6 +52,17 @@ if ! isCozyNoteMimeTypeDeclared; then
 fi
 
 UNPRIVILEGED_USERNS_ENABLED=$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/dev/null)
+APPARMOR_RESTRICTS_USERNS=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)
+
+function isSandboxBlockedByAppArmor() {
+    [[ $APPARMOR_RESTRICTS_USERNS == 1 ]] || return
+
+    # Processes without an AppArmor profile are always restricted. Those with a
+    # profile need its `userns` rule: we assume that it is there, as we ask for it
+    # in the documentation. The app inherits the profile of this script, if there
+    # is one for the AppImage.
+    [[ $(cat /proc/self/attr/current 2>/dev/null) == unconfined ]]
+}
 
 # The Chromium app included in recent electron releases use a new kernel feature
 # to manage sandboxes and those electron releases also forcibly enable the usage
@@ -61,4 +72,19 @@ UNPRIVILEGED_USERNS_ENABLED=$(cat /proc/sys/kernel/unprivileged_userns_clone 2>/
 # distributions using its custom kernel.
 # This prevents the app from starting and so the only way for our users to use
 # Cozy Desktop is for us to manually disable the Chromium sandbox at runtime.
-exec "$APP_DIR/twakedesktop-bin" "$([[ $UNPRIVILEGED_USERNS_ENABLED == 0 ]] && echo '--no-sandbox')" "$@"
+#
+# Ubuntu 24.04 and later restrict the same feature with AppArmor instead. The app
+# is told about it, as an AppArmor profile can bring the sandbox back.
+SANDBOX_ARG=""
+# The variable could be inherited from a previous instance of the app
+unset TWAKE_DESKTOP_SANDBOX
+if [[ $UNPRIVILEGED_USERNS_ENABLED == 0 ]]; then
+    SANDBOX_ARG="--no-sandbox"
+elif isSandboxBlockedByAppArmor; then
+    SANDBOX_ARG="--no-sandbox"
+    export TWAKE_DESKTOP_SANDBOX="blocked"
+fi
+
+# XXX: SANDBOX_ARG is passed even when it is empty, as the app relies on the
+# number of arguments to find the note to open.
+exec "$APP_DIR/twakedesktop-bin" "$SANDBOX_ARG" "$@"

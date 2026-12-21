@@ -120,6 +120,40 @@ cd /dir/where/you/put/the/file && chmod +x *.AppImage`
 On first run, the application should have configured itself to run automatically
 on system start.
 
+### Ubuntu 24.04 and later
+
+Ubuntu uses AppArmor to restrict a kernel feature (unprivileged user namespaces)
+that the Chromium sandbox needs. Without an AppArmor profile, *Twake Desktop*
+detects the restriction and starts with the sandbox disabled.
+
+To run it with the sandbox, create the file `/etc/apparmor.d/twake-desktop` as
+root, with the real path of your AppImage (as given by `realpath`, not a symbolic
+link):
+```
+abi <abi/4.0>,
+include <tunables/global>
+
+profile twake-desktop "/path/to/Twake-Desktop-x86_64.AppImage" flags=(unconfined) {
+  userns,
+
+  include if exists <local/twake-desktop>
+}
+```
+
+Keep the `userns,` line: without it, Ubuntu still blocks the sandbox and the
+application cannot start.
+
+Then load the profile and restart the application:
+```bash
+sudo apparmor_parser -r /etc/apparmor.d/twake-desktop
+```
+
+The profile has to be updated if you move or rename the AppImage.
+
+The profile applies to any file at this path. If the AppImage is in your home
+directory, a malicious program running with your account could replace it and use
+the permission that Ubuntu restricts.
+
 ## Where are the application files?
 
 Almost everything is in the `*.AppImage` file however, if you have installed
