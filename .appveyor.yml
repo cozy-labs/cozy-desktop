@@ -20,7 +20,8 @@ install:
   - cmd: appveyor-retry yarn install
   - cmd: appveyor-retry node node_modules/electron/install.js
   - cmd: appveyor-retry yarn install:electron
-  - pwsh: yarn build:css; yarn build:elm; exit $LASTEXITCODE
+  - cmd: yarn build:css
+  - cmd: yarn build:elm
 
 for:
   - matrix:
@@ -29,10 +30,10 @@ for:
     build: off
     test_script:
       - pwsh: .\dev\ci\start_stack.ps1
-      - pwsh: yarn test:elm; exit $LASTEXITCODE
-      - pwsh: yarn test:world --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE
-      - pwsh: yarn test:unit --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE
-      - pwsh: yarn test:integration --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE
+      - cmd: yarn test:elm
+      - cmd: yarn test:world --timeout %MOCHA_TIMEOUT%
+      - cmd: yarn test:unit --timeout %MOCHA_TIMEOUT%
+      - cmd: yarn test:integration --timeout %MOCHA_TIMEOUT%
 
   - matrix:
       only:
@@ -40,7 +41,7 @@ for:
     build: off
     test_script:
       - pwsh: .\dev\ci\start_stack.ps1
-      - pwsh: yarn test:scenarios --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE
+      - cmd: yarn test:scenarios --timeout %MOCHA_TIMEOUT%
 
   - matrix:
       only:
