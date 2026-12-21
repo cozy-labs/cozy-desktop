@@ -73,6 +73,20 @@ onPlatforms(['linux', 'win32'], () => {
           should(outputBatch.map(e => e.path)).deepEqual([notIgnoredFile])
         })
       })
+
+      it('skips the system trash directory whatever the ignore rules', async () => {
+        await syncDir.makeTree([
+          '.system-trash-twake-desktop/',
+          '.system-trash-twake-desktop/trashed/',
+          '.system-trash-twake-desktop/trashed/file',
+          'other-file'
+        ])
+
+        await producer.scan('.')
+
+        const outputBatch = await producer.channel.pop()
+        should(outputBatch.map(e => e.path)).deepEqual(['other-file'])
+      })
     })
 
     describe('API of the producer', () => {

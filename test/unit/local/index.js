@@ -761,25 +761,114 @@ describe('Local', function() {
       })
     })
 
-    context('when the document cannot be sent to the trash', () => {
-      it('permanently deletes it', async function() {
-        trashMock.withFailingTrash()
+    context('when the trash succeeds without removing the document', () => {
+      beforeEach(() => trashMock.sendToTrash.resolves())
+      afterEach(() => trashMock.reset())
 
-        try {
-          const doc = await builders
+      it('does not delete it', async function() {
+        const doc = builders
+          .metafile()
+          .path('FILE-TO-DELETE')
+          .build()
+        const filePath = syncDir.abspath(doc.path)
+        await fse.outputFile(filePath, 'content')
+
+        await this.local.trashAsync(doc)
+
+        should(await fse.readFile(filePath, 'utf8')).equal('content')
+      })
+    })
+
+    context('when the document cannot be sent to the trash', () => {
+      const systemTrash = '.system-trash-twake-desktop'
+      const trashedPaths = async name => {
+        const trashPath = syncDir.abspath(systemTrash)
+        const dirs = await fse.readdir(trashPath)
+        return dirs.map(dir => path.join(trashPath, dir, name))
+      }
+
+      beforeEach(() => trashMock.withFailingTrash())
+      afterEach(() => trashMock.reset())
+
+      it('moves a file to a dated folder of the system trash', async function() {
+        const doc = builders
+          .metafile()
+          .path(path.normalize('dir/FILE-TO-DELETE'))
+          .build()
+        const filePath = syncDir.abspath(doc.path)
+        await fse.outputFile(filePath, 'content')
+
+        await this.local.trashAsync(doc)
+
+        await should(fse.exists(filePath)).be.fulfilledWith(false)
+        const trashed = await trashedPaths('FILE-TO-DELETE')
+        should(trashed).have.length(1)
+        should(await fse.readFile(trashed[0], 'utf8')).equal('content')
+        should(path.basename(path.dirname(trashed[0]))).match(
+          /^\d{4}-\d{2}-\d{2}T\d{2}_\d{2}_\d{2}\.\d{3}Z-\w{6}$/
+        )
+      })
+
+      it('moves a folder with its content', async function() {
+        const doc = builders
+          .metadir()
+          .path('FOLDER-TO-DELETE')
+          .build()
+        const folderPath = syncDir.abspath(doc.path)
+        await fse.outputFile(path.join(folderPath, 'sub/file'), 'content')
+
+        await this.local.trashAsync(doc)
+
+        await should(fse.exists(folderPath)).be.fulfilledWith(false)
+        const [trashed] = await trashedPaths('FOLDER-TO-DELETE')
+        should(
+          await fse.readFile(path.join(trashed, 'sub/file'), 'utf8')
+        ).equal('content')
+      })
+
+      it('keeps every document trashed from the same path', async function() {
+        const doc = builders
+          .metafile()
+          .path('FILE-TO-DELETE')
+          .build()
+        const filePath = syncDir.abspath(doc.path)
+
+        await fse.outputFile(filePath, 'first')
+        await this.local.trashAsync(doc)
+        await fse.outputFile(filePath, 'second')
+        await this.local.trashAsync(doc)
+
+        const contents = await Promise.all(
+          (await trashedPaths('FILE-TO-DELETE')).map(trashed =>
+            fse.readFile(trashed, 'utf8')
+          )
+        )
+        should(contents.sort()).deepEqual(['first', 'second'])
+      })
+
+      context('nor moved to the system trash', () => {
+        beforeEach(() => {
+          const err /*: Object */ = new Error('cross-device')
+          err.code = 'EXDEV'
+          sinon.stub(fse, 'rename').rejects(err)
+        })
+        afterEach(() => fse.rename.restore())
+
+        it('rejects and leaves the document in place', async function() {
+          const doc = builders
             .metafile()
             .path('FILE-TO-DELETE')
-            .upToDate()
-            .create()
+            .build()
           const filePath = syncDir.abspath(doc.path)
-          fse.ensureFileSync(filePath)
+          await fse.outputFile(filePath, 'content')
 
-          await this.pouch.db.remove(doc)
-          await should(this.local.trashAsync(doc)).be.fulfilled()
-          await should(fse.exists(filePath)).be.fulfilledWith(false)
-        } finally {
-          trashMock.reset()
-        }
+          await should(this.local.trashAsync(doc)).be.rejectedWith({
+            code: 'EXDEV'
+          })
+
+          should(await fse.readFile(filePath, 'utf8')).equal('content')
+          should(await fse.readdir(syncDir.abspath(systemTrash))).be.empty()
+        })
       })
     })
   })

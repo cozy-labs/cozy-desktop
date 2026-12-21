@@ -20,7 +20,7 @@ const syncDir = require('./sync_dir')
 const watcher = require('./watcher')
 const { NOTE_MIME_TYPE } = require('../remote/constants')
 const { isRetryableNetworkError } = require('../remote/errors')
-const { hideOnWindows } = require('../utils/fs')
+const { hideOnWindows, validName } = require('../utils/fs')
 const { logger } = require('../utils/logger')
 const { measureTime } = require('../utils/perfs')
 const sentry = require('../utils/sentry')
@@ -81,6 +81,7 @@ class Local /*:: implements Reader, Writer */ {
   syncPath: string
   syncDirCheckInterval: IntervalID
   tmpPath: string
+  trashPath: string
   sendToTrash: (string) => Promise<void>
   watcher: Watcher
   other: Reader
@@ -93,6 +94,7 @@ class Local /*:: implements Reader, Writer */ {
     this.events = opts.events
     this.syncPath = opts.config.syncPath
     this.tmpPath = opts.config.tmpPath
+    this.trashPath = opts.config.trashPath
     this.sendToTrash = opts.sendToTrash
     this.watcher = watcher.build(opts)
     // $FlowFixMe
@@ -496,17 +498,43 @@ class Local /*:: implements Reader, Writer */ {
         err,
         sentry: true
       })
-    }
 
-    log.info('Permanently deleting...', { path: doc.path })
+      await this.moveToSystemTrash(doc)
+    }
+  }
+
+  /** Move a document the OS could not trash to our own hidden trash directory.
+   *
+   * The document is never deleted: if it cannot be moved, it stays in place and
+   * the error is thrown.
+   */
+  async moveToSystemTrash(doc /*: SavedMetadata */) /*: Promise<void> */ {
+    log.info('Moving to the system trash...', { path: doc.path })
+
+    let trashDir
     try {
-      await fse.remove(fullpath)
+      await fse.ensureDir(this.trashPath)
+      await hideOnWindows(this.trashPath)
+
+      // `rename` can overwrite its destination, so each document gets its own
+      // directory.
+      const date = validName(new Date().toISOString())
+      trashDir = await fse.mkdtemp(path.join(this.trashPath, `${date}-`))
+
+      // XXX: Don't use `fse.move`, which copies then deletes the document when
+      // it is on another volume.
+      const destination = path.join(trashDir, path.basename(doc.path))
+      await fse.rename(path.join(this.syncPath, doc.path), destination)
+
+      log.info('Moved to the system trash', { path: doc.path, destination })
     } catch (err) {
-      log.error('Could not permanently delete document', {
-        path: fullpath,
+      log.error('Could not move document to the system trash', {
+        path: doc.path,
         err,
         sentry: true
       })
+      // Sync will retry: don't leave an empty directory behind each attempt
+      if (trashDir) await fse.rmdir(trashDir).catch(() => {})
       throw err
     }
   }
