@@ -26,7 +26,6 @@ if (process.env.INSECURE_SSL) {
 const Desktop = require('../core/app.js')
 const { exit, restart } = require('./js/actions')
 const { buildAppMenu } = require('./js/appmenu')
-const autoLaunch = require('./js/autolaunch')
 const { fileInfo } = require('./js/fileutils')
 const HelpWM = require('./js/help.window.js')
 const i18n = require('./js/i18n')
@@ -165,18 +164,8 @@ const showWindow = async bounds => {
 
   try {
     await trayWindow.show(bounds)
-
-    trayWindow.sendSyncConfig()
-
-    const files = await lastFiles.list()
-    for (const file of files) {
-      trayWindow.send('transfer', { ...file, transferred: file.size })
-    }
-
-    const hasAutolaunch = await autoLaunch.isEnabled()
-    trayWindow.send('auto-launch', hasAutolaunch)
   } catch (err) {
-    log.error('could not show tray window or recent files', { err })
+    log.error('could not show tray window', { err })
   }
 }
 

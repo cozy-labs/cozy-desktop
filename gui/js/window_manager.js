@@ -290,7 +290,7 @@ module.exports = class WindowManager {
       this.log.error('failed showing window', { err, sentry: true })
     )
 
-    this.win.loadURL(`file://${opts.indexPath}${this.hash()}`)
+    this.loaded = this.win.loadURL(`file://${opts.indexPath}${this.hash()}`)
 
     return windowCreated
   }

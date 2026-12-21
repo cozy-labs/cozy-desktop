@@ -143,7 +143,33 @@ module.exports = class TrayWM extends WindowManager {
     this.log.trace('show')
     super.show()
     this.placeWithTray(DASHBOARD_SCREEN_WIDTH, DASHBOARD_SCREEN_HEIGHT, trayPos)
+    this.sendData()
     return Promise.resolve(this.win)
+  }
+
+  // Send the data which is not sent to the window when it changes
+  async sendData() {
+    try {
+      // The page starts listening to our messages when it loads `ports.js`
+      await this.loaded
+      await Promise.all([
+        this.sendSyncConfig(),
+        this.sendLastFiles(),
+        this.sendAutoLaunch()
+      ])
+    } catch (err) {
+      this.log.error('could not send data to tray window', { err })
+    }
+  }
+
+  async sendLastFiles() {
+    for (const file of await this.lastFiles.list()) {
+      this.send('transfer', { ...file, transferred: file.size })
+    }
+  }
+
+  async sendAutoLaunch() {
+    this.send('auto-launch', await autoLaunch.isEnabled())
   }
 
   hash() {
