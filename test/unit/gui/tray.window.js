@@ -3,6 +3,7 @@
 const should = require('should')
 const sinon = require('sinon')
 
+const autoLaunch = require('../../../gui/js/autolaunch')
 const TrayWM = require('../../../gui/js/tray.window')
 const { popoverBounds } = TrayWM
 
@@ -453,6 +454,60 @@ describe('tray.window', () => {
 
       // TODO: Unity (e.g. Ubuntu LTS)
       // TODO: KDE
+    })
+  })
+
+  describe('show', () => {
+    let tray, pageLoaded
+
+    beforeEach(() => {
+      sinon.stub(autoLaunch, 'isEnabled').resolves(false)
+      tray = Object.assign(Object.create(TrayWM.prototype), {
+        log: { trace: sinon.stub(), error: sinon.stub() },
+        win: { show: sinon.stub() },
+        lastFiles: { list: async () => [{ path: 'file', size: 12 }] },
+        loaded: new Promise(resolve => {
+          pageLoaded = resolve
+        }),
+        placeWithTray: sinon.stub(),
+        send: sinon.stub(),
+        sendSyncConfig: sinon.stub().resolves()
+      })
+    })
+    afterEach(() => sinon.restore())
+
+    const dataSent = () => new Promise(resolve => setImmediate(resolve))
+
+    it('sends its data to the window once the page is loaded', async () => {
+      await tray.show()
+      await dataSent()
+
+      should(tray.win.show).have.been.calledOnce()
+      should(tray.sendSyncConfig).not.have.been.called()
+      should(tray.send).not.have.been.called()
+
+      pageLoaded()
+      await dataSent()
+
+      should(tray.sendSyncConfig).have.been.calledOnce()
+      should(tray.send).have.been.calledWith('transfer', {
+        path: 'file',
+        size: 12,
+        transferred: 12
+      })
+      should(tray.send).have.been.calledWith('auto-launch', false)
+    })
+
+    it('sends what it can when some data is not available', async () => {
+      tray.sendSyncConfig.rejects(new Error('failed'))
+      pageLoaded()
+
+      await tray.show()
+      await dataSent()
+
+      should(tray.send).have.been.calledWith('transfer')
+      should(tray.send).have.been.calledWith('auto-launch', false)
+      should(tray.log.error).have.been.calledOnce()
     })
   })
 
