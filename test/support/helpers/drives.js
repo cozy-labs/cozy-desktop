@@ -1,6 +1,9 @@
 /* @flow */
 
+const path = require('path')
+
 const autoBind = require('auto-bind')
+const _ = require('lodash')
 
 const { COZY_PEER_STACK_TOKEN, COZY_PEER_URL } = require('./cozy')
 const { RemoteTestHelpers } = require('./remote')
@@ -30,7 +33,16 @@ export type TestDrive = {
   recipients: DriveRecipients,
   root: string,
 }
+
+export type DocLocation = {|
+  side: RemoteTestHelpers,
+  path: string,
+  received: boolean,
+|}
 */
+
+// Where the user finds the drives shared with them
+const RECEIVED_DRIVES_DIR = 'Sharings'
 
 // Created on both instances by `test/setup-peer.sh`, for the other instance
 const RECIPIENT_CONTACT_ID = 'desktop-tests-recipient'
@@ -89,11 +101,13 @@ class DriveTestHelpers {
   user: RemoteTestHelpers
   _options: RemoteOptions
   _peer: ?RemoteTestHelpers
+  _drives: TestDrive[]
   */
 
   constructor(user /*: RemoteTestHelpers */, options /*: RemoteOptions */) {
     this.user = user
     this._options = options
+    this._drives = []
 
     autoBind(this)
   }
@@ -119,7 +133,43 @@ class DriveTestHelpers {
 
   // Destroying the root of a drive revokes it for its recipient as well.
   async clean() {
+    this._drives = []
     if (this._peer) await this._peer.clean()
+  }
+
+  /** Find the instance and path of a document from its path on the user's disk.
+   *
+   * The documents of a received drive only exist on the instance of the peer.
+   */
+  locate(relpath /*: string */) /*: DocLocation */ {
+    const remotePath = path.posix.join('/', _.trimEnd(relpath, '/'))
+    const [, parent, name, ...rest] = remotePath.split('/')
+
+    if (parent !== RECEIVED_DRIVES_DIR || this._drives.length === 0) {
+      return { side: this.user, path: remotePath, received: false }
+    }
+    if (!this._drives.some(d => d.owner === 'peer' && d.name === name)) {
+      throw new Error(`No received drive for path ${JSON.stringify(relpath)}`)
+    }
+    return {
+      side: this.peer,
+      path: path.posix.join('/', name, ...rest),
+      received: true
+    }
+  }
+
+  // The received drives, with the paths the user finds them at
+  async receivedTree() /*: Promise<string[]> */ {
+    const received = this._drives.filter(({ owner }) => owner === 'peer')
+    if (received.length === 0) return []
+
+    const peerTree = await this.peer.treeWithoutTrash()
+    return [
+      `${RECEIVED_DRIVES_DIR}/`,
+      ...peerTree
+        .filter(p => received.some(({ name }) => p.startsWith(`${name}/`)))
+        .map(p => `${RECEIVED_DRIVES_DIR}/${p}`)
+    ]
   }
 
   ownerOf({ owner } /*: { owner: TestInstance } */) /*: RemoteTestHelpers */ {
@@ -160,13 +210,15 @@ class DriveTestHelpers {
         }
       })
 
-    return {
+    const drive = {
       id: data.id,
       name,
       owner,
       recipients,
       root: data.attributes.rules[0].values[0]
     }
+    this._drives.push(drive)
+    return drive
   }
 
   async accept(drive /*: TestDrive */) {

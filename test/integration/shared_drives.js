@@ -4,9 +4,11 @@
 const should = require('should')
 
 const { FILES_DOCTYPE } = require('../../core/remote/constants')
+const { runActions } = require('../../dev/capture/remote')
 const TestHelpers = require('../support/helpers')
 const configHelpers = require('../support/helpers/config')
 const pouchHelpers = require('../support/helpers/pouch')
+const { init } = require('../support/helpers/scenarios')
 
 describe('Shared drives helpers', function() {
   // Sharing a drive takes several seconds with the stack of the macOS CI
@@ -168,6 +170,105 @@ describe('Shared drives helpers', function() {
 
       await owner.trashById(file._id)
       should(await change(file._id)).have.property('deleted', true)
+    })
+  })
+
+  describe('locate', () => {
+    it('finds the instance and path of a document from its local path', async () => {
+      const { drives, remote } = helpers
+      should(drives.locate('Sharings/a')).deepEqual({
+        side: remote,
+        path: '/Sharings/a',
+        received: false
+      })
+
+      await drives.create({
+        name: 'Received',
+        owner: 'peer',
+        recipients: { user: 'read-write' }
+      })
+      await drives.create({
+        name: 'Owned',
+        owner: 'user',
+        recipients: { peer: 'read-write' }
+      })
+
+      should(drives.locate('Sharings/Received/dir/')).deepEqual({
+        side: drives.peer,
+        path: '/Received/dir',
+        received: true
+      })
+      should(drives.locate('Owned/dir/file')).deepEqual({
+        side: remote,
+        path: '/Owned/dir/file',
+        received: false
+      })
+      should(drives.locate('file')).deepEqual({
+        side: remote,
+        path: '/file',
+        received: false
+      })
+      should(() => drives.locate('Sharings/Owned/file')).throw(
+        /no received drive/i
+      )
+    })
+  })
+
+  describe('scenarios', () => {
+    it('share their drives before creating their documents', async () => {
+      await helpers.local.setupTrash()
+      await init(
+        {
+          drives: [
+            {
+              name: 'Received',
+              owner: 'peer',
+              recipients: { user: 'read-only' }
+            },
+            {
+              name: 'Owned',
+              owner: 'user',
+              recipients: { peer: 'read-write' }
+            }
+          ],
+          init: [
+            { ino: 1, path: 'Owned/' },
+            { ino: 2, path: 'Owned/file' },
+            { ino: 3, path: 'Sharings/Received/file' }
+          ]
+        },
+        helpers
+      )
+
+      // Each instance owns a drive and receives the other one
+      should(await listDrives(helpers.remote)).have.length(2)
+      should(await listDrives(helpers.drives.peer)).have.length(2)
+      should(await helpers.drives.receivedTree()).deepEqual([
+        'Sharings/',
+        'Sharings/Received/',
+        'Sharings/Received/file'
+      ])
+      // Received drives are not synchronized yet
+      should(await helpers.local.tree()).deepEqual(['Owned/', 'Owned/file'])
+      should(await helpers.metadataTree()).deepEqual(['Owned/', 'Owned/file'])
+    })
+
+    it('cannot move a document out of a received drive', async () => {
+      const drive = await helpers.drives.create({
+        name: 'Team',
+        owner: 'peer',
+        recipients: { user: 'read-write' }
+      })
+      await helpers.drives.peer.createFile('file', 'content', {
+        dirId: drive.root
+      })
+
+      await should(
+        runActions(
+          { actions: [{ type: 'mv', src: 'Sharings/Team/file', dst: 'file' }] },
+          helpers
+        )
+      ).be.rejectedWith(/between two instances/)
     })
   })
 

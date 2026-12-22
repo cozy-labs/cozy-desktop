@@ -113,6 +113,42 @@ try different event sequences.
   build faster
 - TODO: Eventually find a way to test a few loop effects
 
+### Shared drives
+
+A scenario declares its drives like `helpers.drives.create()`: their owner and
+what each of their recipients can do. Its paths are the ones the user sees on
+their disk:
+
+```js
+module.exports = ({
+  side: 'remote',
+  drives: [
+    // Shared by the peer: its documents are in `Sharings/Team/`
+    { name: 'Team', owner: 'peer', recipients: { user: 'read-only' } },
+    // Shared by the user: a regular folder, `Mine/`
+    { name: 'Mine', owner: 'user', recipients: { peer: 'read-write' } }
+  ],
+  init: [
+    { ino: 1, path: 'Sharings/Team/dir/' },
+    // The root of an owned drive is listed like any other folder
+    { ino: 2, path: 'Mine/' }
+  ],
+  actions: [{ type: 'create_file', path: 'Sharings/Team/dir/file' }],
+  expected: {
+    remoteTree: [/* ... */],
+    remoteContents: { 'Sharings/Team/dir/file': 'whatever' }
+  }
+} /*: Scenario */)
+```
+
+The drives are shared before `init` creates the documents. The actions on a
+received drive are made by the peer, its owner, and a document cannot be moved
+between the two instances.
+
+The client does not synchronize received drives yet: their documents only exist
+on the peer, and only `remoteTree` and `remoteContents` can be checked. Their
+scenarios run on the remote side only, and their changes are not captured.
+
 Options
 -------
 

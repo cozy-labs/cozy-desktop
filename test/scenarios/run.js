@@ -409,7 +409,7 @@ async function runLocalStopped(scenario, helpers) {
 }
 
 async function runRemote(scenario, helpers) {
-  if (scenario.init) {
+  if (scenario.init || scenario.drives) {
     await init(scenario, helpers)
     await helpers.remote.ignorePreviousChanges()
   }
@@ -457,7 +457,11 @@ async function verifyExpectations(
 
     const localTree = await helpers.local.treeWithoutTrash({ withIno: true })
     const pouchTree = await helpers.pouch.allDocs()
-    const remoteTree = await helpers.remote.treeWithoutTrash()
+    const personalTree = await helpers.remote.treeWithoutTrash()
+    const receivedTree = await helpers.drives.receivedTree()
+    const remoteTree = receivedTree.length
+      ? [...personalTree, ...receivedTree].sort()
+      : personalTree
 
     if (expectedLocalTree) {
       expected.localTree = expectedLocalTree.map(fpath => {
@@ -496,17 +500,25 @@ async function verifyExpectations(
       expected.remoteTrash = expectedRemoteTrash
       actual.remoteTrash = await helpers.remote.trash()
     }
-    if (scenario.expected.contents) {
-      expected.localContents = scenario.expected.contents
-      expected.remoteContents = scenario.expected.contents
+    const expectedLocalContents = scenario.expected.contents
+    const expectedRemoteContents =
+      scenario.expected.contents || scenario.expected.remoteContents
+    if (expectedLocalContents) {
+      expected.localContents = expectedLocalContents
       actual.localContents = {}
-      actual.remoteContents = {}
-      for (const relpath of _.keys(scenario.expected.contents)) {
+      for (const relpath of _.keys(expectedLocalContents)) {
         actual.localContents[relpath] = await helpers.local
           .readFile(relpath)
           .catch(err => `Error Reading Local(${relpath}): ${err.message}`)
-        actual.remoteContents[relpath] = await helpers.remote
-          .readFile(relpath)
+      }
+    }
+    if (expectedRemoteContents) {
+      expected.remoteContents = expectedRemoteContents
+      actual.remoteContents = {}
+      for (const relpath of _.keys(expectedRemoteContents)) {
+        const { side, path: remotePath } = helpers.drives.locate(relpath)
+        actual.remoteContents[relpath] = await side
+          .readFile(remotePath)
           .catch(err => `Error Reading Remote(${relpath}): ${err.message}`)
       }
     }
