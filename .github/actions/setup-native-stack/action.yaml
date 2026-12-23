@@ -1,15 +1,15 @@
 name: Setup native cozy-stack
 author: Erwan Guyader
 description: >-
-  Runs CouchDB and cozy-stack directly on a macOS runner, creates the test
+  Runs cozy-stack directly on a Linux or macOS runner, creates the test
   instance and generates .env.test.
 
-  The other platforms use docker-compose.yml, but GitHub's ARM macOS runners
-  have no nested virtualization and thus cannot run Docker.
+  CouchDB runs in Docker on Linux only: GitHub's ARM macOS runners have no
+  nested virtualization and thus cannot run Docker.
 
 inputs:
   couchdb-version:
-    description: 'CouchDB version to install, available for both ARM and Intel (https://neighbourhood.ie/download-apache-couchdb-mac/)'
+    description: 'CouchDB version to run, available as a Docker image (https://hub.docker.com/_/couchdb) and for both ARM and Intel Macs (https://neighbourhood.ie/download-apache-couchdb-mac/)'
     required: true
   cozy-stack-version:
     description: 'cozy-stack tag to build, or `latest` for its last release (https://github.com/cozy/cozy-stack/releases)'
@@ -66,7 +66,19 @@ runs:
         path: ~/.cozy-stack-bin
         key: ${{ runner.os }}-${{ runner.arch }}-cozy-stack-${{ steps.cozy-stack.outputs.version }}
 
-    - name: Install CouchDB
+    - name: Start CouchDB (Linux)
+      if: ${{ runner.os == 'Linux' }}
+      shell: bash
+      env:
+        COUCHDB_VERSION: ${{ inputs.couchdb-version }}
+      run: |
+        docker pull --quiet "couchdb:$COUCHDB_VERSION"
+        docker run --rm -p 127.0.0.1:5984:5984 \
+          -e COUCHDB_USER=admin -e COUCHDB_PASSWORD=password \
+          "couchdb:$COUCHDB_VERSION" > "$RUNNER_TEMP/couchdb.log" 2>&1 &
+
+    - name: Install CouchDB (macOS)
+      if: ${{ runner.os == 'macOS' }}
       shell: bash
       env:
         COUCHDB_VERSION: ${{ inputs.couchdb-version }}
@@ -83,7 +95,8 @@ runs:
         # Avoid spaces in the paths given to Erlang
         mv "$RUNNER_TEMP/Apache CouchDB.app" "$RUNNER_TEMP/CouchDB.app"
 
-    - name: Start CouchDB
+    - name: Start CouchDB (macOS)
+      if: ${{ runner.os == 'macOS' }}
       shell: bash
       run: |
         couchdb="$RUNNER_TEMP/CouchDB.app/Contents/Resources/couchdbx-core"
@@ -98,6 +111,9 @@ runs:
         EOF
         "$couchdb/bin/couchdb" > "$RUNNER_TEMP/couchdb.log" 2>&1 &
 
+    - name: Initialize CouchDB
+      shell: bash
+      run: |
         url=http://admin:password@127.0.0.1:5984
         attempts=0
         until curl -fs "$url/_up" > /dev/null; do
