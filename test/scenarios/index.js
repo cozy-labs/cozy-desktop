@@ -2,6 +2,7 @@
 
 /*::
 import type { SideName } from '../../core/side'
+import type { DriveOptions } from '../support/helpers/drives'
 
 type FSAddDirAction = {|
   type: 'mkdir',
@@ -78,7 +79,9 @@ type ScenarioTestsDisabled = {[ScenarioTestName]: Explanation}
 
 type ScenarioTreeExpectation =
   | {
-    localTree: Array<string>,
+    // Only the remote tree can be checked when the client does not
+    // synchronize some documents yet
+    localTree?: Array<string>,
     remoteTree: Array<string>,
     }
   | { tree: Array<string>, }
@@ -91,7 +94,10 @@ type ScenarioTrashExpectation =
 type ScenarioExpectations =
   & ScenarioTreeExpectation
   & ScenarioTrashExpectation
-  & { contents?: { [string]: string } }
+  & {
+    contents?: { [string]: string },
+    remoteContents?: { [string]: string },
+    }
 
 export type ScenarioInit = Array<{|
   ino: number, path: string, content?: string, trashed?: boolean
@@ -103,6 +109,11 @@ export type Scenario = {|
   side?: SideName,
   disabled?: ScenarioCompletelyDisabled | ScenarioTestsDisabled,
   useCaptures?: boolean,
+  // The path of their documents depends on their owner, like on the user's
+  // disk:
+  // - `Sharings/<name>/` when the peer shares it with the user
+  // - `<name>/` when the user shares it with the peer
+  drives?: Array<DriveOptions>,
   init?: ScenarioInit,
   actions: Array<FSAction>,
   expected: ScenarioExpectations,

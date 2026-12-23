@@ -104,6 +104,8 @@ const createInitialTree = async function(
 
 const runActions = (scenario /*: * */, helpers /*: Helpers */) => {
   debug('[actions]')
+  // The documents of a received drive are changed on the instance of its owner
+  const { locate } = helpers.drives
 
   return Promise.each(scenario.actions, async action => {
     const now = new Date().toISOString()
@@ -111,17 +113,19 @@ const runActions = (scenario /*: * */, helpers /*: Helpers */) => {
     switch (action.type) {
       case 'mkdir':
         debug('- mkdir', action.path)
-        return helpers.remote.createDirectoryByPath(`/${action.path}`, {
-          lastModifiedDate: now
-        })
+        {
+          const { side, path: remotePath } = locate(action.path)
+          return side.createDirectoryByPath(remotePath, {
+            lastModifiedDate: now
+          })
+        }
 
       case 'create_file':
         debug('- create_file', action.path)
         {
-          const parentDir = await helpers.remote.byPath(
-            `/${path.posix.dirname(action.path)}`
-          )
-          return helpers.remote.createFile(
+          const { side, path: remotePath } = locate(action.path)
+          const parentDir = await side.byPath(path.posix.dirname(remotePath))
+          return side.createFile(
             path.posix.basename(action.path),
             action.content || 'whatever',
             {
@@ -135,8 +139,9 @@ const runActions = (scenario /*: * */, helpers /*: Helpers */) => {
       case 'update_file':
         debug('- update_file', action.path)
         {
-          const remoteFile = await helpers.remote.byPath(`/${action.path}`)
-          return helpers.remote.updateFileById(remoteFile._id, action.content, {
+          const { side, path: remotePath } = locate(action.path)
+          const remoteFile = await side.byPath(remotePath)
+          return side.updateFileById(remoteFile._id, action.content, {
             name: remoteFile.name,
             contentType: 'text/plain',
             lastModifiedDate: now
@@ -146,16 +151,18 @@ const runActions = (scenario /*: * */, helpers /*: Helpers */) => {
       case 'trash':
         debug('- trash', action.path)
         {
-          const remoteDoc = await helpers.remote.byPath(`/${action.path}`)
-          return helpers.remote.trashById(remoteDoc._id)
+          const { side, path: remotePath } = locate(action.path)
+          const remoteDoc = await side.byPath(remotePath)
+          return side.trashById(remoteDoc._id)
         }
 
       case 'delete':
         debug('- delete', action.path)
         {
-          const remoteDoc = await helpers.remote.byPath(`/${action.path}`)
-          if (!remoteDoc.trashed) await helpers.remote.trashById(remoteDoc._id)
-          return helpers.remote.destroyById(remoteDoc._id)
+          const { side, path: remotePath } = locate(action.path)
+          const remoteDoc = await side.byPath(remotePath)
+          if (!remoteDoc.trashed) await side.trashById(remoteDoc._id)
+          return side.destroyById(remoteDoc._id)
         }
 
       case 'restore':
@@ -172,40 +179,37 @@ const runActions = (scenario /*: * */, helpers /*: Helpers */) => {
         {
           if (action.merge)
             throw new Error('Move.merge not implemented on remote')
+          const src = locate(action.src)
+          const dst = locate(action.dst)
+          if (src.side !== dst.side) {
+            throw new Error(
+              `Cannot move ${action.src} to ${action.dst}: ` +
+                'a document cannot be moved between two instances'
+            )
+          }
+          const { side } = src
           let opts = {}
           try {
-            if (
-              path.posix.dirname(action.src) != path.posix.dirname(action.dst)
-            ) {
-              const newParent = await helpers.remote.byPath(
-                `/${path.posix.dirname(action.dst)}`
-              )
+            if (path.posix.dirname(src.path) != path.posix.dirname(dst.path)) {
+              const newParent = await side.byPath(path.posix.dirname(dst.path))
               opts.dir_id = newParent._id
             }
             if (
-              path.posix.basename(action.src) != path.posix.basename(action.dst)
+              path.posix.basename(src.path) != path.posix.basename(dst.path)
             ) {
-              opts.name = path.posix.basename(action.dst)
+              opts.name = path.posix.basename(dst.path)
             }
-            const remoteDoc = await helpers.remote.byPath(`/${action.src}`)
-            return await helpers.remote.updateAttributesById(
-              remoteDoc._id,
-              opts
-            )
+            const remoteDoc = await side.byPath(src.path)
+            return await side.updateAttributesById(remoteDoc._id, opts)
           } catch (err) {
             if (err.status === 409) {
               // Remove conflicting doc
-              const remoteOverwriten = await helpers.remote.byPath(
-                `/${action.dst}`
-              )
-              await helpers.remote.destroyById(remoteOverwriten._id)
+              const remoteOverwriten = await side.byPath(dst.path)
+              await side.destroyById(remoteOverwriten._id)
 
               // Retry move
-              const remoteDoc = await helpers.remote.byPath(`/${action.src}`)
-              return await helpers.remote.updateAttributesById(
-                remoteDoc._id,
-                opts
-              )
+              const remoteDoc = await side.byPath(src.path)
+              return await side.updateAttributesById(remoteDoc._id, opts)
             } else {
               throw err
             }
@@ -244,7 +248,9 @@ const setupPouch = async (config /*: * */) => {
 const captureScenario = async (scenario /*: * */) => {
   if (
     (scenario.platforms && !scenario.platforms.includes(process.platform)) ||
-    (scenario.side && scenario.side !== 'remote')
+    (scenario.side && scenario.side !== 'remote') ||
+    // Their changes are made on two instances
+    scenario.drives
   ) {
     return
   }

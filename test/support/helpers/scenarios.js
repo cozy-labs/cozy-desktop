@@ -17,6 +17,7 @@ const stater = require('../../../core/local/stater')
 
 /*::
 import type { Scenario, ScenarioInit, FSAction } from '../../scenarios'
+import type { DriveOptions } from './drives'
 import type { Stats } from '../../../core/local/stater'
 import type { ChannelEvent, EventKind } from '../../../core/local/channel_watcher/event'
 import type { ChokidarEvent } from '../../../core/local/chokidar/event'
@@ -340,7 +341,7 @@ const merge = async (srcPath, dstPath) => {
 const isOutside = relpath => relpath.startsWith('../outside')
 
 module.exports.init = async (
-  scenario /*: { init: ScenarioInit } */,
+  scenario /*: { drives?: Array<DriveOptions>, init?: ScenarioInit } */,
   helpers /*: Helpers */,
   localCapture /*: ?({| batches: ChannelEvent[][] |} | {| events: ChokidarEvent[] |}) */
 ) => {
@@ -349,16 +350,25 @@ module.exports.init = async (
   const remoteDocsToTrash = []
   const inoMap = new Map()
   // Remote parents are shared by most init docs: fetch each of them only once.
+  // They are indexed by their local path, since the same remote path can exist
+  // on both instances.
   const remoteParents = new Map()
-  const getRemoteParent = async remoteParentPath => {
-    if (!remoteParents.has(remoteParentPath)) {
-      remoteParents.set(
-        remoteParentPath,
-        await helpers.remote.byPath(remoteParentPath)
-      )
+  const getRemoteParent = async parentPath => {
+    if (!remoteParents.has(parentPath)) {
+      const { side, path: remotePath } = helpers.drives.locate(parentPath)
+      remoteParents.set(parentPath, await side.byPath(remotePath))
     }
-    return remoteParents.get(remoteParentPath)
+    return remoteParents.get(parentPath)
   }
+
+  const drives = scenario.drives || []
+  for (const drive of drives) {
+    debug(`- share drive: ${drive.name}`)
+    await helpers.drives.create(drive)
+  }
+  // The root of an owned drive is created by sharing it
+  const isOwnedDriveRoot = relpath =>
+    drives.some(({ name, owner }) => owner === 'user' && relpath === `${name}/`)
 
   if (scenario.init) {
     for (const {
@@ -370,8 +380,11 @@ module.exports.init = async (
       debug(relpath)
 
       const localPath = path.normalize(_.trimEnd(relpath, '/'))
+      const location = helpers.drives.locate(relpath)
       let stats
-      if (!trashed) {
+      // Received drives are not synchronized yet: their documents only exist on
+      // the instance of their owner.
+      if (!trashed && !location.received) {
         if (relpath.endsWith('/')) {
           debug(`- create local dir: ${localPath}`)
           await fse.ensureDir(helpers.local.syncDir.abspath(localPath))
@@ -392,14 +405,15 @@ module.exports.init = async (
 
       if (isOutside(relpath)) continue
 
-      const remoteParentPath = path.posix.join('/', path.posix.dirname(relpath))
-      debug(`- retrieve remote parent: ${remoteParentPath}`)
-      const remoteParent = await getRemoteParent(remoteParentPath)
+      const parentPath = path.posix.dirname(_.trimEnd(relpath, '/'))
+      debug(`- retrieve remote parent: ${parentPath}`)
+      const remoteParent = await getRemoteParent(parentPath)
       if (!remoteParent) {
-        debug(`Could not retrieve remote parent: ${remoteParentPath}`)
+        debug(`Could not retrieve remote parent: ${parentPath}`)
         return
       }
 
+      const { side } = location
       const remoteName = path.posix.basename(relpath)
       const remotePath = path.posix.join(remoteParent.path, remoteName)
 
@@ -407,15 +421,17 @@ module.exports.init = async (
         debug(
           `- create${trashed ? ' and trash' : ''} remote dir: ${remotePath}`
         )
-        const remoteDir = await builders
-          .remoteDir()
-          .name(remoteName)
-          .inDir(remoteParent)
-          .create()
-        remoteParents.set(remoteDir.path, remoteDir)
+        const remoteDir = isOwnedDriveRoot(relpath)
+          ? await side.byPath(remotePath)
+          : await side.builders
+              .remoteDir()
+              .name(remoteName)
+              .inDir(remoteParent)
+              .create()
+        remoteParents.set(_.trimEnd(relpath, '/'), remoteDir)
 
         if (trashed) {
-          remoteDocsToTrash.push(remoteDir)
+          remoteDocsToTrash.push({ side, doc: remoteDir })
         } else if (stats) {
           debug(`- create dir metadata: ${relpath}`)
           // We should always have stats if doc is not trashed
@@ -433,7 +449,7 @@ module.exports.init = async (
         debug(
           `- create${trashed ? ' and trash' : ''} remote file: ${remotePath}`
         )
-        const remoteFile = await builders
+        const remoteFile = await side.builders
           .remoteFile()
           .name(remoteName)
           .inDir(remoteParent)
@@ -442,7 +458,7 @@ module.exports.init = async (
           .create()
 
         if (trashed) {
-          remoteDocsToTrash.push(remoteFile)
+          remoteDocsToTrash.push({ side, doc: remoteFile })
         } else if (stats) {
           debug(`- create file metadata: ${relpath}`)
           // We should always have stats if doc is not trashed
@@ -464,10 +480,10 @@ module.exports.init = async (
     }
   }
 
-  for (const remoteDoc of remoteDocsToTrash) {
+  for (const { side, doc: remoteDoc } of remoteDocsToTrash) {
     debug(`- trashing remote ${remoteDoc.type}: ${remoteDoc.path}`)
     try {
-      await helpers.remote.destroyById(remoteDoc._id)
+      await side.destroyById(remoteDoc._id)
     } catch (err) {
       if (err.status === 400) continue
       throw err
