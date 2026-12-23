@@ -20,26 +20,13 @@ concurrency:
 
 env:
   COZY_DESKTOP_DIR: "${{ github.workspace }}/twake-desktop"
-  COZY_STACK_STORAGE: "${{ github.workspace }}/storage"
   COZY_URL: "http://cozy.localhost:8080"
   COZY_PASSPHRASE: "cozy"
-  GO111MODULE: "on"
   NO_BREAKPOINTS: "1"
   NODE_ENV: "test"
   COZY_DESKTOP_HEARTBEAT: "1000"
-  DISPLAY: ":99.0"
   NODE_VERSION: "24.21.0"
   COUCHDB_VERSION: "3.5.3"
-  COUCHDB_USER: "admin"
-  COUCHDB_PASSWORD: "password"
-  OS_USERNAME: "${{ secrets.SWIFT_OS_USERNAME }}"
-  OS_PASSWORD: "${{ secrets.SWIFT_OS_PASSWORD }}"
-  OS_PROJECT_NAME: "${{ secrets.SWIFT_OS_PROJECT_NAME }}"
-  OS_REGION_NAME: "GRA"
-  OS_USER_DOMAIN_NAME: "Default"
-  OS_PROJECT_DOMAIN_NAME: "Default"
-  OS_AUTH_URL: "https://auth.cloud.ovh.net/v3"
-  OS_IDENTITY_API_VERSION: "3"
 
 jobs:
   unit:
