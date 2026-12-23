@@ -1,0 +1,65 @@
+# Colima configuration for the macOS CI runners.
+#
+# Provision scripts can only be set through this file. Colima does not fill in
+# most of the missing keys, so keep the file complete. It is based on
+# https://github.com/abiosoft/colima/blob/v0.10.3/embedded/defaults/colima.yaml
+# with the `vz` and `virtiofs` drivers Colima selects by itself on the runners.
+
+cpu: 2
+memory: 2
+disk: 100
+rootDisk: 20
+arch: host
+vmType: vz
+mountType: virtiofs
+mountInotify: false
+mounts: []
+cpuType: host
+rosetta: false
+binfmt: true
+nestedVirtualization: false
+hostname: null
+diskImage: ""
+forceDiskImage: false
+
+runtime: docker
+modelRunner: docker
+autoActivate: true
+docker: {}
+kubernetes:
+  enabled: false
+  version: v1.35.0+k3s1
+  k3sArgs: [--disable=traefik]
+  port: 0
+
+network:
+  address: false
+  mode: shared
+  interface: en0
+  preferredRoute: false
+  dns: []
+  dnsHosts:
+    host.docker.internal: host.lima.internal
+  hostAddresses: false
+  gatewayAddress: 192.168.5.2
+portForwarder: ssh
+forwardAgent: false
+sshConfig: true
+sshPort: 0
+env: {}
+
+provision:
+  # On first boot, Colima restarts the whole VM when its user cannot reach the
+  # Docker socket, so that its new `docker` group membership applies. This costs
+  # about 3 minutes per job. Opening the socket avoids the restart, and is
+  # acceptable since the VM is only used for a single CI job.
+  - mode: system
+    script: |
+      #!/bin/sh
+      set -eu
+      mkdir -p /etc/systemd/system/docker.socket.d
+      printf '[Socket]\nSocketMode=0666\n' > /etc/systemd/system/docker.socket.d/ci.conf
+      systemctl daemon-reload
+      if [ -S /var/run/docker.sock ]; then
+        chmod 666 /var/run/docker.sock
+      fi

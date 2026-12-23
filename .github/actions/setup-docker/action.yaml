@@ -55,4 +55,7 @@ runs:
 
     - name: Start Colima
       shell: bash
-      run: colima start
+      run: |
+        mkdir -p ~/.colima/default
+        cp "$GITHUB_ACTION_PATH/colima.yaml" ~/.colima/default/colima.yaml
+        colima start
