@@ -15,6 +15,7 @@ const PouchDB = require('pouchdb')
 
 const metadata = require('../metadata')
 const { PouchError } = require('./error')
+const { retryingLevelDOWN } = require('./leveldown')
 const remoteConstants = require('../remote/constants')
 const { logger } = require('../utils/logger')
 
@@ -54,7 +55,7 @@ class Pouch {
     // LevelDB only creates the last path component of dbPath: its parent
     // directories must already exist.
     fse.ensureDirSync(this.config.dbPath)
-    this.db = new PouchDB(this.config.dbPath)
+    this.db = new PouchDB(this.config.dbPath, { db: retryingLevelDOWN })
     this.db.setMaxListeners(100)
     this.db.on('error', err => log.error(err))
   }
