@@ -16,6 +16,7 @@ const {
 } = require('./constants')
 const migrations = require('./migrations')
 const { PouchError } = require('../pouch/error')
+const { retryingLevelDOWN } = require('../pouch/leveldown')
 const { logger } = require('../utils/logger')
 
 /*::
@@ -165,7 +166,7 @@ async function updateSchemaVersion(
 }
 
 function createDB(name /*: string */) /*: PouchDB */ {
-  return new PouchDB(name).on('error', err => {
+  return new PouchDB(name, { db: retryingLevelDOWN }).on('error', err => {
     throw err
   })
 }
