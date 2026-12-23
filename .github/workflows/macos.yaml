@@ -29,7 +29,7 @@ env:
   COZY_DESKTOP_HEARTBEAT: "1000"
   DISPLAY: ":99.0"
   NODE_VERSION: "24.21.0"
-  COUCHDB_VERSION: "3.2.2"
+  COUCHDB_VERSION: "3.5.3"
   COUCHDB_USER: "admin"
   COUCHDB_PASSWORD: "password"
   OS_USERNAME: "${{ secrets.SWIFT_OS_USERNAME }}"
@@ -43,7 +43,7 @@ env:
 
 jobs:
   unit:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     name: Unit tests
     strategy:
       matrix:
@@ -62,24 +62,6 @@ jobs:
             ~/.cache/electron
             ~/.cache/electron-builder
           key: ${{ runner.os }}-${{ runner.arch }}-v${{ env.NODE_VERSION }}-${{ env.cache-name }}-${{ hashFiles('yarn.lock') }}
-      - name: Restore Lima cache
-        id: cache-lima
-        uses: actions/cache/restore@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
-      - name: Setup Docker
-        uses: ./.github/actions/setup-docker
-      - name: Save Lima cache
-        if: ${{ steps.cache-lima.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
       - name: Setup node
         uses: actions/setup-node@v7
         with:
@@ -110,9 +92,9 @@ jobs:
           hdiutil attach "${COZY_DESKTOP_DIR}.dmg" -mountpoint "$COZY_DESKTOP_DIR"
           echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
       - name: Setup cozy-stack
-        run: docker compose up -d
-      - name: Setup test config
-        run: ./test/wait-for-stack.sh
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Unit tests
         env:
           COZY_DESKTOP_FS: ${{ matrix.fs }}
@@ -120,7 +102,7 @@ jobs:
         run: yarn test:unit --forbid-only --retries 2
 
   integration:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     name: Integration tests
     strategy:
       matrix:
@@ -139,24 +121,6 @@ jobs:
             ~/.cache/electron
             ~/.cache/electron-builder
           key: ${{ runner.os }}-${{ runner.arch }}-v${{ env.NODE_VERSION }}-${{ env.cache-name }}-${{ hashFiles('yarn.lock') }}
-      - name: Restore Lima cache
-        id: cache-lima
-        uses: actions/cache/restore@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
-      - name: Setup Docker
-        uses: ./.github/actions/setup-docker
-      - name: Save Lima cache
-        if: ${{ steps.cache-lima.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
       - name: Setup node
         uses: actions/setup-node@v7
         with:
@@ -187,9 +151,9 @@ jobs:
           hdiutil attach "${COZY_DESKTOP_DIR}.dmg" -mountpoint "$COZY_DESKTOP_DIR"
           echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
       - name: Setup cozy-stack
-        run: docker compose up -d
-      - name: Setup test config
-        run: ./test/wait-for-stack.sh
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Integration tests
         env:
           COZY_DESKTOP_FS: ${{ matrix.fs }}
@@ -197,7 +161,7 @@ jobs:
         run: yarn test:integration --forbid-only --retries 2
 
   scenarios:
-    runs-on: macos-26-intel
+    runs-on: ${{ matrix.fs == 'HFS+' && 'macos-26-intel' || 'macos-26' }}
     name: Scenarios
     strategy:
       matrix:
@@ -217,24 +181,6 @@ jobs:
             ~/.cache/electron
             ~/.cache/electron-builder
           key: ${{ runner.os }}-${{ runner.arch }}-v${{ env.NODE_VERSION }}-${{ env.cache-name }}-${{ hashFiles('yarn.lock') }}
-      - name: Restore Lima cache
-        id: cache-lima
-        uses: actions/cache/restore@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
-      - name: Setup Docker
-        uses: ./.github/actions/setup-docker
-      - name: Save Lima cache
-        if: ${{ steps.cache-lima.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        env:
-          cache-name: cache-lima
-        with:
-          path: ~/Library/Caches/colima
-          key: ${{ runner.os }}-${{ runner.arch }}-${{ env.cache-name }}-${{ hashFiles('.github/actions/setup-docker/action.yaml') }}
       - name: Setup node
         uses: actions/setup-node@v7
         with:
@@ -271,9 +217,9 @@ jobs:
           done
           echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
       - name: Setup cozy-stack
-        run: docker compose up -d
-      - name: Setup test config
-        run: ./test/wait-for-stack.sh
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Scenarios
         env:
           STOPPED_CLIENT: ${{ matrix.stopped_client == 'STOPPED' }}

@@ -1,0 +1,168 @@
+name: Setup native cozy-stack
+author: Erwan Guyader
+description: >-
+  Runs CouchDB and cozy-stack directly on a macOS runner, creates the test
+  instance and generates .env.test.
+
+  The other platforms use docker-compose.yml, but GitHub's ARM macOS runners
+  have no nested virtualization and thus cannot run Docker.
+
+inputs:
+  couchdb-version:
+    description: 'CouchDB version to install, available for both ARM and Intel (https://neighbourhood.ie/download-apache-couchdb-mac/)'
+    required: true
+  cozy-stack-version:
+    description: 'cozy-stack tag to build, or `latest` for its last release (https://github.com/cozy/cozy-stack/releases)'
+    required: false
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    # The cache key needs the actual version behind `latest`
+    - name: Resolve cozy-stack version
+      id: cozy-stack
+      shell: bash
+      env:
+        COZY_STACK_VERSION: ${{ inputs.cozy-stack-version }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        version="$COZY_STACK_VERSION"
+        # For Go, `latest` would be the last commit and not the last release
+        if [ "$version" = latest ]; then
+          version=$(gh release view --repo cozy/cozy-stack --json tagName --jq .tagName)
+        fi
+        echo "Using cozy-stack $version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Restore cozy-stack binary
+      id: cache-cozy-stack
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cozy-stack-bin
+        key: ${{ runner.os }}-${{ runner.arch }}-cozy-stack-${{ steps.cozy-stack.outputs.version }}
+
+    - name: Setup golang
+      if: ${{ steps.cache-cozy-stack.outputs.cache-hit != 'true' }}
+      uses: actions/setup-go@v7
+      with:
+        go-version: stable
+        cache: false # It needs a go.mod file; the binary is cached instead
+
+    - name: Build cozy-stack
+      if: ${{ steps.cache-cozy-stack.outputs.cache-hit != 'true' }}
+      shell: bash
+      env:
+        COZY_STACK_VERSION: ${{ steps.cozy-stack.outputs.version }}
+        # Let Go download a newer version if cozy-stack requires one, which
+        # setup-go prevents by default
+        GOTOOLCHAIN: auto
+      run: GOBIN="$HOME/.cozy-stack-bin" go install "github.com/cozy/cozy-stack@$COZY_STACK_VERSION"
+
+    - name: Save cozy-stack binary
+      if: ${{ steps.cache-cozy-stack.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cozy-stack-bin
+        key: ${{ runner.os }}-${{ runner.arch }}-cozy-stack-${{ steps.cozy-stack.outputs.version }}
+
+    - name: Install CouchDB
+      shell: bash
+      env:
+        COUCHDB_VERSION: ${{ inputs.couchdb-version }}
+      # Binaries linked from https://couchdb.apache.org/#download
+      run: |
+        build="$COUCHDB_VERSION/mac/$(uname -m)/Apache-CouchDB.zip"
+        archive="$RUNNER_TEMP/couchdb.zip"
+        curl -fsSL --retry 5 --retry-all-errors \
+          "https://couchdb.neighbourhood.ie/downloads/$build" -o "$archive"
+        sha256=$(curl -fsSL --retry 5 --retry-all-errors \
+          "https://neighbourhood.ie/download-apache-couchdb/$build.sha256" | cut -d ' ' -f 1)
+        echo "$sha256  $archive" | shasum -a 256 -c -
+        ditto -xk "$archive" "$RUNNER_TEMP"
+        # Avoid spaces in the paths given to Erlang
+        mv "$RUNNER_TEMP/Apache CouchDB.app" "$RUNNER_TEMP/CouchDB.app"
+
+    - name: Start CouchDB
+      shell: bash
+      run: |
+        couchdb="$RUNNER_TEMP/CouchDB.app/Contents/Resources/couchdbx-core"
+        mkdir -p "$RUNNER_TEMP/couchdb-data"
+        cat > "$couchdb/etc/local.d/ci.ini" <<EOF
+        [couchdb]
+        database_dir = $RUNNER_TEMP/couchdb-data
+        view_index_dir = $RUNNER_TEMP/couchdb-data
+
+        [admins]
+        admin = password
+        EOF
+        "$couchdb/bin/couchdb" > "$RUNNER_TEMP/couchdb.log" 2>&1 &
+
+        url=http://admin:password@127.0.0.1:5984
+        attempts=0
+        until curl -fs "$url/_up" > /dev/null; do
+          attempts=$((attempts + 1))
+          if [ "$attempts" -ge 60 ]; then
+            echo "CouchDB not ready after ${attempts}s, last logs:" >&2
+            tail -n 100 "$RUNNER_TEMP/couchdb.log" >&2
+            exit 1
+          fi
+          sleep 1
+        done
+        curl -fsS -X PUT "$url/_users"
+        curl -fsS -X PUT "$url/_replicator"
+
+    - name: Start cozy-stack
+      shell: bash
+      # The files are stored in memory since the stack needs a storage
+      # sensitive to case and Unicode normalization, unlike macOS filesystems.
+      run: |
+        export PATH="$HOME/.cozy-stack-bin:$PATH"
+        couchdb_url=http://admin:password@127.0.0.1:5984/
+
+        fail() {
+          echo "$1, last logs:" >&2
+          tail -n 100 "$RUNNER_TEMP/couchdb.log" "$RUNNER_TEMP/cozy-stack.log" >&2
+          exit 1
+        }
+
+        starts=0
+        start_stack() {
+          starts=$((starts + 1))
+          cozy-stack serve \
+            --couchdb-url "$couchdb_url" \
+            --fs-url mem://desktop >> "$RUNNER_TEMP/cozy-stack.log" 2>&1 &
+          stack_pid=$!
+        }
+
+        start_stack
+        attempts=0
+        until curl -fs http://127.0.0.1:8080/version > /dev/null; do
+          attempts=$((attempts + 1))
+          if [ "$attempts" -ge 60 ]; then
+            fail "cozy-stack not ready after ${attempts}s"
+          fi
+          # The initialization of the global databases can fail and stop the
+          # stack, in which case another start succeeds
+          if ! kill -0 "$stack_pid" 2> /dev/null; then
+            if ! curl -fs "${couchdb_url}_up" > /dev/null; then
+              fail "CouchDB stopped responding"
+            fi
+            if [ "$starts" -ge 3 ]; then
+              fail "cozy-stack stopped $starts times"
+            fi
+            echo "cozy-stack stopped, starting it again..."
+            start_stack
+          fi
+          sleep 1
+        done
+
+        # Same instance as the one of the cozy-app-dev Docker image
+        if ! cozy-stack --admin-host 127.0.0.1 instances add \
+          --context-name dev \
+          --email dev@cozy.io \
+          --public-name "Jane Doe" \
+          --passphrase cozy \
+          cozy.localhost:8080 || ! ./test/setup.sh; then
+          fail "Could not create the test instance"
+        fi
