@@ -5,8 +5,9 @@
 # https://github.com/abiosoft/colima/blob/v0.10.3/embedded/defaults/colima.yaml
 # with the `vz` and `virtiofs` drivers Colima selects by itself on the runners.
 
-cpu: 2
-memory: 2
+# The runners have 4 CPUs and 14 GB of memory, shared with the tests.
+cpu: 4
+memory: 8
 disk: 100
 rootDisk: 20
 arch: host
