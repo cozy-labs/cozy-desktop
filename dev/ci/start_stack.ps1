@@ -5,7 +5,7 @@
 
 # Windows does not resolve the subdomains of localhost by itself
 Add-Content -Path "$env:windir\System32\drivers\etc\hosts" `
-    -Value "`n127.0.0.1 cozy.localhost"
+    -Value "`n127.0.0.1 cozy.localhost peer.localhost"
 
 # `docker-switch-linux` runs Windows PowerShell, which fails to load its own
 # modules with the module path of PowerShell Core. The repository could then not

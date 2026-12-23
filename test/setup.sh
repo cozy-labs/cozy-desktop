@@ -17,6 +17,9 @@ token=$(cozy-stack --admin-host 127.0.0.1 \
   "$client_id" \
   io.cozy.files io.cozy.settings)
 
+# Prepare the instance used to share drives with the test instance
+peer_env=$("$(dirname "$0")/setup-peer.sh" cozy.localhost:8080)
+
 # Generate test env file
 cat >${ENVFILE:-$(dirname $0)/../.env.test} <<EOF
 ELECTRON_OZONE_PLATFORM_HINT=auto
@@ -26,5 +29,6 @@ COZY_URL=http://cozy.localhost:8080
 COZY_PASSPHRASE=cozy
 COZY_CLIENT_ID=$client_id
 COZY_STACK_TOKEN=$token
+$peer_env
 NODE_ENV=test
 EOF

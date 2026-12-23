@@ -28,6 +28,21 @@ docker-compose up
 
 See [requirements](./requirements.md) for details on how to setup docker and docker-compose.
 
+Then generate the `.env.test` file, with the tokens used by the tests:
+
+```bash
+yarn test:setup
+```
+
+This also creates a second instance, `peer.localhost:8080`, to share drives
+with. If your container is older than this second instance, update it first.
+This deletes the data of its instances:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
 Unit tests
 ----------
 
@@ -47,6 +62,31 @@ Twake Desktop and a Twake Workplace:
 ```bash
 yarn test:integration
 ```
+
+`helpers.drives` shares a drive between the synchronized instance, called the
+user, and the second instance, called the peer:
+
+```js
+// Owned by the peer, received and accepted by the user, who can change it
+const drive = await helpers.drives.create({
+  name: 'Team',
+  owner: 'peer',
+  recipients: { user: 'read-write' }
+})
+// The other way round, and the peer can only read it
+await helpers.drives.create({
+  name: 'Mine',
+  owner: 'user',
+  recipients: { peer: 'read-only' }
+})
+
+// For its owner, a drive is a regular folder
+const owner = helpers.drives.ownerOf(drive)
+await owner.createFile('file', 'content', { dirId: drive.root })
+await owner.createDirectoryByPath('/Team/dir')
+```
+
+`helpers.clean()` removes the drives.
 
 
 Scenarios

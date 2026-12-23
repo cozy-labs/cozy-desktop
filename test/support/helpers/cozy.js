@@ -35,6 +35,11 @@ const network = require('../../../gui/js/network')
 // The URL of the Cozy instance used for tests
 const COZY_URL = process.env.COZY_URL || 'http://cozy.localhost:8080'
 
+// The second instance, used to share drives with the first one. It is missing
+// from the environments set up before it was introduced.
+const COZY_PEER_URL = process.env.COZY_PEER_URL || 'http://peer.localhost:8080'
+const COZY_PEER_STACK_TOKEN = process.env.COZY_PEER_STACK_TOKEN
+
 if (!process.env.COZY_STACK_TOKEN) {
   const domain = COZY_URL.replace('http://', '')
   // eslint-disable-next-line no-console
@@ -62,6 +67,8 @@ const client = new CozyClient({
 
 module.exports = {
   COZY_URL,
+  COZY_PEER_URL,
+  COZY_PEER_STACK_TOKEN,
   client,
   setupNetwork,
   resetNetwork
