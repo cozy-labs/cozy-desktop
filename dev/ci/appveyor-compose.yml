@@ -1,0 +1,8 @@
+# Used on AppVeyor on top of `docker-compose.yml`
+version: '2.1'
+services:
+  cozy:
+    # The seccomp profile of AppVeyor's old Docker version blocks system calls
+    # made by the image, and CouchDB aborts.
+    security_opt:
+      - seccomp:unconfined

@@ -20,22 +20,36 @@ install:
   - cmd: appveyor-retry yarn install
   - cmd: appveyor-retry node node_modules/electron/install.js
   - cmd: appveyor-retry yarn install:electron
-  - pwsh: yarn build:css; yarn build:elm; exit $LASTEXITCODE
+  - cmd: yarn build:css
+  - cmd: yarn build:elm
 
-test_script:
-  - pwsh: if ($env:BUILD_JOB -ne "build") { yarn bootstrap:remote; exit $LASTEXITCODE }
-  - pwsh: if ($env:BUILD_JOB -eq "short_tests") { yarn test:elm; exit $LASTEXITCODE }
-  - pwsh: if ($env:BUILD_JOB -eq "short_tests") { yarn test:world --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE }
-  - pwsh: if ($env:BUILD_JOB -eq "short_tests") { yarn test:unit --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE }
-  - pwsh: if ($env:BUILD_JOB -eq "short_tests") { yarn test:integration --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE }
-  - pwsh: if ($env:BUILD_JOB -eq "scenarios") { yarn test:scenarios --timeout $env:MOCHA_TIMEOUT; exit $LASTEXITCODE }
+for:
+  - matrix:
+      only:
+        - BUILD_JOB: "short_tests"
+    build: off
+    test_script:
+      - pwsh: .\dev\ci\start_stack.ps1
+      - cmd: yarn test:elm
+      - cmd: yarn test:world --timeout %MOCHA_TIMEOUT%
+      - cmd: yarn test:unit --timeout %MOCHA_TIMEOUT%
+      - cmd: yarn test:integration --timeout %MOCHA_TIMEOUT%
 
-before_build:
-  - pwsh: if ($env:BUILD_JOB -eq "build") { pwsh -NoProfile -ExecutionPolicy Unrestricted -Command .\build\windows\setup-keylocker.ps1 }
+  - matrix:
+      only:
+        - BUILD_JOB: "scenarios"
+    build: off
+    test_script:
+      - pwsh: .\dev\ci\start_stack.ps1
+      - cmd: yarn test:scenarios --timeout %MOCHA_TIMEOUT%
 
-build_script:
-  - pwsh: |
-      if ($env:BUILD_JOB -eq "build") {
+  - matrix:
+      only:
+        - BUILD_JOB: "build"
+    before_build:
+      - pwsh: pwsh -NoProfile -ExecutionPolicy Unrestricted -Command .\build\windows\setup-keylocker.ps1
+    build_script:
+      - pwsh: |
           $env:SIGN_CODE=(
             ($env:FORCE_CODE_SIGNING -eq "true") -or (($env:APPVEYOR_REPO_BRANCH -eq "master" ) -and ($env:APPVEYOR_REPO_TAG -eq 'true'))
           )
@@ -47,7 +61,7 @@ build_script:
           # Propagate yarn's exit code: AppVeyor only fails a pwsh step on an
           # uncaught exception, not on a non-zero native command exit code.
           exit $LASTEXITCODE
-      }
+    test: off
 
 artifacts:
   - path: "dist\\latest.yml"

@@ -20,18 +20,10 @@ concurrency:
 
 env:
   COZY_DESKTOP_DIR: "${{ github.workspace }}/twake-desktop"
-  COZY_STACK_STORAGE: "${{ github.workspace }}/storage"
-  COZY_URL: "http://cozy.localhost:8080"
-  COZY_PASSPHRASE: "cozy"
-  GO111MODULE: "on"
   NODE_ENV: "test"
-  COZY_DESKTOP_HEARTBEAT: "1000"
   DISPLAY: ":99.0"
   NODE_VERSION: "24.21.0"
-  GO_VERSION: "1.26"
-  COUCHDB_VERSION: "3.2.2"
-  COUCHDB_USER: "admin"
-  COUCHDB_PASSWORD: "password"
+  COUCHDB_VERSION: "3.5.3"
 
 jobs:
   unit:
@@ -54,28 +46,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Setup golang
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false # Managed by setup-cozy-stack
       - name: Setup python
         run: pip install setuptools
-      - name: Setup CouchDB
-        id: setup-couchdb
-        uses: 'taratatach/couchdb-action@v4.6-dev'
-        with:
-          couchdb version: ${{ env.COUCHDB_VERSION }}
-          couchdb user: ${{ env.COUCHDB_USER }}
-          couchdb password: ${{ env.COUCHDB_PASSWORD }}
-      - name: Setup cozy-stack
-        uses: ./.github/actions/setup-cozy-stack
-        with:
-          couchdb-url: ${{ steps.setup-couchdb.outputs.couchdb-url }}
       - name: Setup local env
-        run: |
-          mkdir -p "$COZY_DESKTOP_DIR"
-          echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
+        run: mkdir -p "$COZY_DESKTOP_DIR"
+      - name: Setup cozy-stack
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Install dependencies
         if: ${{ steps.cache-node-modules.outputs.cache-hit != 'true' }}
         run: yarn install
@@ -125,28 +103,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Setup golang
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false # Managed by setup-cozy-stack
       - name: Setup python
         run: pip install setuptools
-      - name: Setup CouchDB
-        id: setup-couchdb
-        uses: 'taratatach/couchdb-action@v4.6-dev'
-        with:
-          couchdb version: ${{ env.COUCHDB_VERSION }}
-          couchdb user: ${{ env.COUCHDB_USER }}
-          couchdb password: ${{ env.COUCHDB_PASSWORD }}
-      - name: Setup cozy-stack
-        uses: ./.github/actions/setup-cozy-stack
-        with:
-          couchdb-url: ${{ steps.setup-couchdb.outputs.couchdb-url }}
       - name: Setup local env
-        run: |
-          mkdir -p "$COZY_DESKTOP_DIR"
-          echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
+        run: mkdir -p "$COZY_DESKTOP_DIR"
+      - name: Setup cozy-stack
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Install dependencies
         if: ${{ steps.cache-node-modules.outputs.cache-hit != 'true' }}
         run: yarn install
@@ -192,28 +156,14 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - name: Setup golang
-        uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false # Managed by setup-cozy-stack
       - name: Setup python
         run: pip install setuptools
-      - name: Setup CouchDB
-        id: setup-couchdb
-        uses: 'taratatach/couchdb-action@v4.6-dev'
-        with:
-          couchdb version: ${{ env.COUCHDB_VERSION }}
-          couchdb user: ${{ env.COUCHDB_USER }}
-          couchdb password: ${{ env.COUCHDB_PASSWORD }}
-      - name: Setup cozy-stack
-        uses: ./.github/actions/setup-cozy-stack
-        with:
-          couchdb-url: ${{ steps.setup-couchdb.outputs.couchdb-url }}
       - name: Setup local env
-        run: |
-          mkdir -p "$COZY_DESKTOP_DIR"
-          echo "NODE_ENV=test" > "${{ github.workspace }}/.env.test"
+        run: mkdir -p "$COZY_DESKTOP_DIR"
+      - name: Setup cozy-stack
+        uses: ./.github/actions/setup-native-stack
+        with:
+          couchdb-version: ${{ env.COUCHDB_VERSION }}
       - name: Install dependencies
         if: ${{ steps.cache-node-modules.outputs.cache-hit != 'true' }}
         run: yarn install
