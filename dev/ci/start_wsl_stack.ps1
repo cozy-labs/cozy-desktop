@@ -32,7 +32,7 @@ $null = New-Item -ItemType Directory -Force $binaries
 $null = New-Item -Force wsl.log
 
 # CouchDB is installed while cozy-stack is being built
-$wsl = Start-Detached "cmd.exe /s /c `"wsl.exe -u root bash ./dev/ci/wsl_stack.sh $wslBinary > wsl.log 2>&1`""
+$wsl = Start-Detached "cmd.exe /s /c `"wsl.exe -u root bash ./dev/ci/wsl_stack.sh $wslBinary > wsl.log 2> wsl.err`""
 
 if (Test-Path "$binary.ready") {
     Step "cozy-stack $tag found in the cache"

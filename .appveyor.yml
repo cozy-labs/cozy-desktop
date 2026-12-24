@@ -7,8 +7,12 @@ environment:
   MOCHA_TIMEOUT: "60000"
   NO_BREAKPOINTS: "1"
   matrix:
-      - BUILD_JOB: "short_tests"
       - BUILD_JOB: "scenarios"
+        PROBE_RUN: "1"
+      - BUILD_JOB: "scenarios"
+        PROBE_RUN: "2"
+      - BUILD_JOB: "scenarios"
+        PROBE_RUN: "3"
 
 cache:
   - node_modules -> yarn.lock
@@ -71,11 +75,11 @@ artifacts:
 
 on_failure:
   - pwsh: Get-Content wsl.log -Tail 60 -ErrorAction SilentlyContinue
-  - cmd: wsl.exe -u root tail -n 60 /tmp/stack.log
 
 # AppVeyor waits for every process of a job
 on_finish:
   - pwsh: |
+      wsl.exe -u root bash ./dev/ci/wsl_report.sh
       wsl.exe -u root pkill cozy-stack
       wsl.exe -u root pkill beam.smp
       wsl.exe -u root pkill epmd

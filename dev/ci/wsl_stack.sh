@@ -80,6 +80,19 @@ cozy-stack --admin-host 127.0.0.1 instances add --context-name dev \
 ./test/setup.sh || fail "setup.sh"
 step "READY"
 
+# Report when CouchDB or the disk is slow, and what the machine does then
+while sleep 2; do
+  couch=$(curl -s -o /dev/null -m 30 -w '%{time_total} %{http_code}' "$couchdb_url/_all_dbs?limit=1")
+  start=$(date +%s%N)
+  dd if=/dev/zero of=/opt/couchdb/data/probe bs=4k count=1 conv=fsync 2>/dev/null
+  disk=$((($(date +%s%N) - start) / 1000000))
+  case "$couch" in
+    0.* ) [ "$disk" -lt 1000 ] && continue ;;
+  esac
+  echo "$(date -u +%T) couch=$couch disk=${disk}ms load=$(cut -d' ' -f1-3 /proc/loadavg) $(free -m | tr -s ' ' | cut -d' ' -f2-4,7 | tr '\n' ' ')"
+  ps -eo pid,pcpu,rss,comm --sort=-pcpu | head -6
+done >/tmp/health.log 2>&1 &
+
 # This process holds CouchDB and the stack
 wait "$stack"
 step "cozy-stack stopped"
