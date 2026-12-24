@@ -56,7 +56,9 @@ while (-not (Select-String -Quiet -Path wsl.log -Pattern 'WSL \[\d+s\] READY' -E
     if ($clock.Elapsed.TotalSeconds -gt $limit) { Fail 'the stack is not ready in time' }
     Start-Sleep -Seconds 1
 }
-Select-String -Path wsl.log -Pattern '^WSL \[' | ForEach-Object { Write-Host $_.Line }
+$log = @(Get-Content wsl.log)
+Step "wsl.log has $($log.Count) lines"
+$log | Where-Object { $_ -match 'WSL \[\d+s\]' } | ForEach-Object { Write-Host "STEP $_" }
 
 if (-not (Test-Path .env.test)) { Fail '.env.test is missing' }
 if (-not (curl.exe -fs http://cozy.localhost:8080/version)) { Fail 'the stack does not answer to Windows' }
