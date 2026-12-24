@@ -28,6 +28,9 @@ $binary = "$binaries\cozy-stack-$tag"
 $wslBinary = "/mnt/c/cozy-stack-bin/cozy-stack-$tag"
 $null = New-Item -ItemType Directory -Force $binaries
 
+# Read below, maybe before WSL has written anything
+$null = New-Item -Force wsl.log
+
 # CouchDB is installed while cozy-stack is being built
 $wsl = Start-Detached "cmd.exe /s /c `"wsl.exe -u root bash ./dev/ci/wsl_stack.sh $wslBinary > wsl.log 2>&1`""
 
