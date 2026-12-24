@@ -86,9 +86,8 @@ cozy-stack.exe --config $config --admin-host 127.0.0.1 instances add --context-n
     --email dev@cozy.io --public-name 'Jane Doe' --passphrase cozy cozy.localhost:8080
 if ($LASTEXITCODE -ne 0) { Fail 'instance not created' }
 
-$env:MSYS_NO_PATHCONV = '1'
+# Git Bash must convert `/dev/null` for the curl of Windows
 & "$env:ProgramFiles\Git\bin\bash.exe" ./test/setup.sh
 $exit = $LASTEXITCODE
-Remove-Item Env:MSYS_NO_PATHCONV
 if ($exit -ne 0 -or -not (Test-Path .env.test)) { Fail "setup.sh exit=$exit" }
 Step 'RESULT native=yes'
