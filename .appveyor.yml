@@ -9,10 +9,10 @@ environment:
   matrix:
       - BUILD_JOB: "short_tests"
       - BUILD_JOB: "scenarios"
-      - BUILD_JOB: "build"
 
 cache:
   - node_modules -> yarn.lock
+  - C:\cozy-stack-bin
 
 install:
   - pwsh: Update-NodeJsInstallation 24.21.0 x64
@@ -29,7 +29,8 @@ for:
         - BUILD_JOB: "short_tests"
     build: off
     test_script:
-      - pwsh: .\dev\ci\start_stack.ps1
+      - pwsh: .\dev\ci\start_wsl_stack.ps1
+      - cmd: yarn mocha --timeout %MOCHA_TIMEOUT% test/integration/shared_drives.js
       - cmd: yarn test:elm
       - cmd: yarn test:world --timeout %MOCHA_TIMEOUT%
       - cmd: yarn test:unit --timeout %MOCHA_TIMEOUT%
@@ -40,7 +41,8 @@ for:
         - BUILD_JOB: "scenarios"
     build: off
     test_script:
-      - pwsh: .\dev\ci\start_stack.ps1
+      - pwsh: .\dev\ci\start_wsl_stack.ps1
+      - cmd: yarn mocha --timeout %MOCHA_TIMEOUT% test/integration/shared_drives.js
       - cmd: yarn test:scenarios --timeout %MOCHA_TIMEOUT%
 
   - matrix:
@@ -68,6 +70,15 @@ artifacts:
   - path: "dist\\Twake*Desktop*Setup*.exe*"
 
 on_failure:
-  - node --version
-  - npm --version
-  - yarn --version
+  - pwsh: Get-Content wsl.log -Tail 60 -ErrorAction SilentlyContinue
+  - cmd: wsl.exe -u root tail -n 60 /tmp/stack.log
+
+# AppVeyor waits for every process of a job
+on_finish:
+  - pwsh: |
+      wsl.exe -u root pkill cozy-stack
+      wsl.exe -u root pkill beam.smp
+      wsl.exe -u root pkill epmd
+      Get-Content watchdog.pid -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+      Stop-Process -Name wsl -Force -ErrorAction SilentlyContinue
+      exit 0
