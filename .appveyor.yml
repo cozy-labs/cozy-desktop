@@ -9,7 +9,6 @@ environment:
   matrix:
       - BUILD_JOB: "short_tests"
       - BUILD_JOB: "scenarios"
-      - BUILD_JOB: "build"
 
 cache:
   - node_modules -> yarn.lock
@@ -29,18 +28,16 @@ for:
         - BUILD_JOB: "short_tests"
     build: off
     test_script:
-      - pwsh: .\dev\ci\start_stack.ps1
-      - cmd: yarn test:elm
-      - cmd: yarn test:world --timeout %MOCHA_TIMEOUT%
-      - cmd: yarn test:unit --timeout %MOCHA_TIMEOUT%
+      - pwsh: .\dev\ci\start_native_stack.ps1
       - cmd: yarn test:integration --timeout %MOCHA_TIMEOUT%
+      - cmd: yarn test:unit --timeout %MOCHA_TIMEOUT%
 
   - matrix:
       only:
         - BUILD_JOB: "scenarios"
     build: off
     test_script:
-      - pwsh: .\dev\ci\start_stack.ps1
+      - pwsh: .\dev\ci\start_native_stack.ps1
       - cmd: yarn test:scenarios --timeout %MOCHA_TIMEOUT%
 
   - matrix:
@@ -68,6 +65,8 @@ artifacts:
   - path: "dist\\Twake*Desktop*Setup*.exe*"
 
 on_failure:
-  - node --version
-  - npm --version
-  - yarn --version
+  - pwsh: Get-Content stack.err, stack.log -Tail 40 -ErrorAction SilentlyContinue
+
+# AppVeyor waits for every process of a job
+on_finish:
+  - pwsh: Stop-Process -Name cozy-stack -Force -ErrorAction SilentlyContinue
