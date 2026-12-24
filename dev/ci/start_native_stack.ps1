@@ -68,16 +68,23 @@ curl.exe -s -X PUT "$couchdbUrl/_users"
 curl.exe -s -X PUT "$couchdbUrl/_replicator"
 Step 'CouchDB ready'
 
+# Started through WMI: as a child process, the stack would keep the output of
+# this step open and AppVeyor would wait for it until the job times out.
+$serve = "`"$env:GOBIN\cozy-stack.exe`" serve --config `"$config`" " +
+    "--couchdb-url $couchdbUrl/ --fs-url mem://desktop > stack.log 2> stack.err"
+
 # The stack can stop while initializing its global databases
 $ready = $false
 foreach ($start in 1..3) {
-    $stack = Start-Process cozy-stack.exe -PassThru -NoNewWindow `
-        -ArgumentList 'serve', '--config', $config, '--couchdb-url', "$couchdbUrl/", '--fs-url', 'mem://desktop' `
-        -RedirectStandardOutput stack.log -RedirectStandardError stack.err
-    $ready = Wait-Until 60 { $stack.HasExited -or (curl.exe -fs http://127.0.0.1:8080/version) }
-    if ($ready -and -not $stack.HasExited) { break }
+    $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
+        CommandLine      = "cmd.exe /s /c `"$serve`""
+        CurrentDirectory = (Get-Location).Path
+    }
+    if ($created.ReturnValue -ne 0) { Fail "WMI returned $($created.ReturnValue)" }
+    $isRunning = { Get-Process -Id $created.ProcessId -ErrorAction SilentlyContinue }
+    $null = Wait-Until 60 { -not (& $isRunning) -or (curl.exe -fs http://127.0.0.1:8080/version) }
+    if ((& $isRunning) -and (curl.exe -fs http://127.0.0.1:8080/version)) { $ready = $true; break }
     Step "cozy-stack stopped or silent (start $start)"
-    $ready = $false
 }
 if (-not $ready) { Fail 'cozy-stack does not start' }
 Step 'cozy-stack ready'
