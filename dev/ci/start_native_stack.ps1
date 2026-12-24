@@ -40,7 +40,16 @@ $env:GOTOOLCHAIN = 'auto'
 $env:GOBIN = Join-Path $env:TEMP 'cozy-stack-bin'
 go install "github.com/cozy/cozy-stack@$tag"
 if ($LASTEXITCODE -ne 0) { Fail 'cozy-stack does not build' }
-$env:PATH = "$env:GOBIN;$env:PATH"
+# cozy-stack crashes on Windows when it looks for its configuration file, so
+# every command gets one. The wrapper is the one Git Bash finds first.
+$config = Join-Path $env:TEMP 'cozy.yaml'
+Set-Content -Path $config -Value 'host: localhost'
+$wrappers = Join-Path $env:TEMP 'cozy-stack-wrapper'
+$null = New-Item -ItemType Directory -Force $wrappers
+$exe = "$env:GOBIN\cozy-stack.exe" -replace '\\', '/'
+$configPath = $config -replace '\\', '/'
+[IO.File]::WriteAllText("$wrappers\cozy-stack", "#!/bin/sh`nexec `"$exe`" --config `"$configPath`" `"`$@`"`n")
+$env:PATH = "$wrappers;$env:GOBIN;$env:PATH"
 Step "built $((Get-Item "$env:GOBIN\cozy-stack.exe").Length) bytes"
 
 $download.WaitForExit()
@@ -63,7 +72,7 @@ Step 'CouchDB ready'
 $ready = $false
 foreach ($start in 1..3) {
     $stack = Start-Process cozy-stack.exe -PassThru -NoNewWindow `
-        -ArgumentList 'serve', '--couchdb-url', "$couchdbUrl/", '--fs-url', 'mem://desktop' `
+        -ArgumentList 'serve', '--config', $config, '--couchdb-url', "$couchdbUrl/", '--fs-url', 'mem://desktop' `
         -RedirectStandardOutput stack.log -RedirectStandardError stack.err
     $ready = Wait-Until 60 { $stack.HasExited -or (curl.exe -fs http://127.0.0.1:8080/version) }
     if ($ready -and -not $stack.HasExited) { break }
@@ -73,7 +82,7 @@ foreach ($start in 1..3) {
 if (-not $ready) { Fail 'cozy-stack does not start' }
 Step 'cozy-stack ready'
 
-cozy-stack.exe --admin-host 127.0.0.1 instances add --context-name dev `
+cozy-stack.exe --config $config --admin-host 127.0.0.1 instances add --context-name dev `
     --email dev@cozy.io --public-name 'Jane Doe' --passphrase cozy cozy.localhost:8080
 if ($LASTEXITCODE -ne 0) { Fail 'instance not created' }
 
